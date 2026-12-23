@@ -7,6 +7,7 @@ Save a backup before you start (הגדרות → שמירת גיבוי לקוב�
 |---|---|---|---|
 | 1 ⚠️ | Open the app over your existing v7.0 data | Your products and prices are all there | |
 | 2 ⚠️ | Hold the phone in one hand. Choose a shop, tap a product, type a price | You reach everything with your thumb; the phone's keyboard never opens | |
+| 2א ⚠️ | Tap a category, then a product in it. Go back with ניקוי, tap עוד and choose another | Only that category's products show; the number pad stays in reach | |
 | 3 ⚠️ | Type a price clearly below, near, then above the usual one | מחיר טוב (green), מחיר רגיל (grey), יקר (red) | |
 | 4 | Tap שמירה | A short confirmation, and the screen is ready for the next item | |
 | 5 | Tap ביטול in the confirmation | The saved price is gone from the product | |

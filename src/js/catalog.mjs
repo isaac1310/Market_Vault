@@ -22,6 +22,11 @@ export function categoryCounts() {
   store.state.products.forEach(function (p) { if (p.category) map[p.category] = (map[p.category] || 0) + 1; });
   return map;
 }
+/* categories that hold products, fullest first */
+export function categoriesBySize() {
+  var n = categoryCounts();
+  return categories().filter(function (c) { return n[c]; }).sort(function (a, b) { return n[b] - n[a]; });
+}
 /* One product per name, app-wide. Two rows called "חזה עוף" are not just
    confusing: mergeInto keys on the name, so an import would silently fold them
    into one and lose prices. exceptId lets a product keep its own name on edit. */

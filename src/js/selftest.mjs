@@ -5,7 +5,7 @@ import { BASES, basisOf, cur, entryStatus, unitPriceIn } from "./units.mjs";
 import { ageLabel, shortDate, todayISO } from "./format.mjs";
 import { SCHEMA_VERSION, mergeInto, migrateV1, normalizeState, validateImport } from "./schema.mjs";
 import { KEY_EXPORTED, backupOverdue, currentShop, lastExportDate, lsSet, save, store } from "./store.mjs";
-import { applyPerKilo, filterHidesProduct, perKiloEntries, productNameTaken, storeCounts, storeKey, storeNames, view } from "./catalog.mjs";
+import { applyPerKilo, categoriesBySize, filterHidesProduct, perKiloEntries, productNameTaken, storeCounts, storeKey, storeNames, view } from "./catalog.mjs";
 import { adoptBasis, checkPrice, median, priceVerdict, rankEntries, trendOf, usualPack } from "./pricing.mjs";
 import { basketFor, basketRanking, bestSplit, storeStats } from "./basket.mjs";
 import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit } from "./compare.mjs";
@@ -310,6 +310,13 @@ export function selfTests() {
   t("השווה — מבצע מנצח בפועל, אבל במחיר רגיל השני זול יותר — נאמר", function () {
     var v = withCalc([{ qty: 1, size: 100, unit: "g", price: 8, isSale: true, regular: 12 }, { qty: 1, size: 100, unit: "g", price: 10 }], calcVerdict);
     return v.kind === "ok" && v.best.letter === "A" && v.regularWinner && v.regularWinner.letter === "B";
+  });
+  t("קטגוריות בבדיקה — המלאה ראשונה, ריקות לא מוצגות", function () {
+    var saved = store.state;
+    try {
+      store.state = { products: ["דגים", "עוף", "עוף", "", "בשר", "בשר", "בשר"].map(function (c, i) { return { id: "t" + i, name: "t" + i, category: c, entries: [] }; }), categories: ["ריקה"], stores: [] };
+      return categoriesBySize().join() === "בשר,עוף,דגים";
+    } finally { store.state = saved; }
   });
   t("חנות נוכחית — מחוץ ל-state, לא מיוצאת", function () {
     return JSON.stringify(store.state).indexOf("priceTracker.shop") === -1 && typeof currentShop() === "string";

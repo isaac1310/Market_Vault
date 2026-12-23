@@ -13,6 +13,8 @@ browser's `localStorage` on one device and is never uploaded.
 - The shop is remembered until you change it.
 - Likely products for that shop are one tap away; choosing one fills in the pack
   it usually comes in, so normally only the price is typed.
+- The three categories with the most products sit above them. Tapping one shows
+  only its products; "עוד" opens the rest.
 - The number pad and save button sit at the bottom, under the thumb. The phone's
   own keyboard stays closed (`inputmode="none"`).
 - The answer compares with the product's **usual** price: the median regular

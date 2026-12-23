@@ -108,6 +108,7 @@ textarea { resize: vertical; }
 .what { width: 100%; min-height: 52px; justify-content: space-between; font-size: 17px; }
 .what small { font-weight: 400; font-size: 14px; color: var(--accent); }
 .check .chips { flex-wrap: nowrap; }
+.cats .chip { flex: 1 0 auto; border-radius: 12px; font-weight: 600; }
 .packs { display: grid; gap: 6px; }
 .pack { border: 1px solid transparent; border-radius: 14px; display: grid; gap: 6px; }
 .packs--many .pack { background: var(--card); border: 2px solid var(--line); padding: 6px 8px; }
@@ -138,7 +139,9 @@ textarea { resize: vertical; }
 .key-save:disabled, .save-wide:disabled { background: var(--card); border-color: var(--line); color: var(--muted); cursor: default; }
 .save-wide { display: none; }
 @media (max-height: 700px) { .keypad button { min-height: 44px; } .answer { min-height: 92px; } .answer--good h1, .answer--high h1, .answer--usual h1 { font-size: 27px; } }
-@media (min-width: 900px) and (pointer: fine) { .keypad { display: none; } .save-wide { display: flex; } .check { min-height: 0; padding-top: 12px; } .answer { flex: none; min-height: 150px; } }
+/* short screens, no product yet: the prompt gives way so the price fields clear the number pad */
+@media (max-height: 760px) { .check:has(.cats) .answer { min-height: 44px; padding-block: 4px; } .check:has(.cats) .answer h1 { font-size: 20px; } .check:has(.cats) .answer p { display: none; } }
+@media (min-width: 900px) and (pointer: fine) { .keypad { display: none; } .check .chips { flex-wrap: wrap; } .save-wide { display: flex; } .check { min-height: 0; padding-top: 12px; } .answer { flex: none; min-height: 150px; } }
 
 /* ---------- cards and rows ---------- */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; align-content: start; }
