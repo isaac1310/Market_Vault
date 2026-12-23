@@ -1,0 +1,122 @@
+/* Data health, backup, and tidying shops and categories. */
+import { APP_VERSION } from "../version.mjs";
+import { ageLabel, esc, shortDate, todayISO } from "../format.mjs";
+import { SCHEMA_VERSION, mergeInto, normalizeState, validateImport } from "../schema.mjs";
+import { KEY_BACKUP, backupOverdue, currentShop, lastExportDate, lsGet, lsSet, markExported, setCurrentShop, store } from "../store.mjs";
+import { applyPerKilo, categories, categoryCounts, categoryExists, incompleteEntries, perKiloEntries, storeCounts, storeExists, storeKey, storeNames, view } from "../catalog.mjs";
+import { ask, askChoice, commit, el, openSheet, promptText, render, say } from "../ui.mjs";
+import { newCategory, newShop } from "../pickers.mjs";
+import { startFillQueue } from "../forms.mjs";
+
+var expanded = {};
+export function drawSettings() {
+  var missing = incompleteEntries().length, kilo = perKiloEntries().length, last = lastExportDate(), html = "";
+  if (missing) html += '<section class="card"><div><h2>' + (missing === 1 ? "מחיר אחד לא משתתף בהשוואה" : missing + " מחירים לא משתתפים בהשוואה") + '</h2><p class="hint">חסר להם גודל אריזה, ולכן אי אפשר לדעת מה באמת זול.</p></div>' +
+    (kilo ? '<button type="button" class="btn btn--primary btn--full" data-act="per-kilo">' + (kilo === 1 ? "מחיר אחד רשום" : kilo + " מהם רשומים") + " ״לקילו״. להשלים אותם</button>" : "") +
+    '<button type="button" class="btn btn--full' + (kilo ? "" : " btn--primary") + '" data-act="fill-queue">השלמה אחד אחד</button></section>';
+  html += '<section class="card"><div><h2>גיבוי</h2><p class="hint">הנתונים נמצאים רק במכשיר הזה. ' + (last ? "הגיבוי האחרון: " + shortDate(last) + ", " + ageLabel(last) + "." : "עוד לא נשמר גיבוי.") + "</p></div>" +
+    '<button type="button" class="btn btn--full' + (backupOverdue() ? " btn--primary" : "") + '" data-act="export">שמירת גיבוי לקובץ</button><button type="button" class="btn btn--full" data-act="import">טעינה מקובץ</button>' +
+    (lsGet(KEY_BACKUP) ? '<button type="button" class="btn btn--full" data-act="restore">חזרה למצב שלפני הטעינה האחרונה</button>' : "") + "</section>";
+  html += manage("shops", "חנויות", storeNames(), storeCounts(), "מחירים", "shop") + manage("cats", "קטגוריות", categories(), categoryCounts(), "מוצרים", "category");
+  return html + '<p class="hint">Market Vault <span class="num">' + APP_VERSION + "</span>, מבנה נתונים " + SCHEMA_VERSION + ". שום נתון לא נשלח מהמכשיר.</p>";
+}
+function manage(id, title, names, counts, noun, kind) {
+  return '<details class="card" data-keep="' + id + '"' + (expanded[id] ? " open" : "") + "><summary>" + title + " (" + names.length + ')</summary><div class="rows">' + names.map(function (n) {
+    return '<button type="button" class="row" data-act="' + kind + '-edit" data-n="' + esc(n) + '"><span class="row__text">' + esc(n) + '</span><span class="hint num">' + (counts[n] || 0) + " " + noun + "</span></button>";
+  }).join("") + '</div><button type="button" class="btn btn--full" data-act="' + kind + '-add">הוספה</button></details>';
+}
+
+/* ---------- shops and categories: rename, merge, delete ---------- */
+function moveShop(from, to) {
+  store.state.products.forEach(function (p) { p.entries.forEach(function (e) { if (storeKey(e.storeName) === from) e.storeName = to; }); });
+  store.state.stores = store.state.stores.filter(function (s) { return s !== from; });
+  if (!storeExists(to)) store.state.stores.push(to);
+  store.state.stores.sort();
+  if (view.filter.store === from) view.filter.store = to;
+  if (currentShop() === from) setCurrentShop(to);
+}
+function moveCategory(from, to) {
+  store.state.products.forEach(function (p) { if (p.category === from) p.category = to; });
+  store.state.categories = store.state.categories.filter(function (c) { return c !== from; });
+  if (to && !categoryExists(to)) store.state.categories.push(to);
+  store.state.categories.sort();
+  if (view.filter.cat === from) view.filter.cat = to;
+}
+function editName(name, k) {
+  var others = k.names().filter(function (n) { return n !== name; }), items = [
+    { label: "שינוי שם", run: function () {
+      promptText("שינוי שם", "שם חדש", name, function (v) { return v.toLowerCase() !== name.toLowerCase() && k.exists(v) ? "השם כבר קיים. אפשר למזג במקום." : null; }).then(function (v) {
+        if (v && v !== name) commit("השם שונה ל" + v, function () { k.move(name, v); });
+      });
+    } }];
+  if (others.length) items.push({ label: "מיזוג לתוך…", run: function () {
+    openSheet("למזג את " + name + " לתוך", others.map(function (to) { return { label: to, run: function () { commit(name + " מוזג לתוך " + to, function () { k.move(name, to); }); } }; }));
+  } });
+  items.push({ label: "מחיקה", danger: true, run: function () {
+    ask(k.warning(name, k.counts()[name] || 0), "מחיקה", true).then(function (yes) { if (yes) commit("נמחק: " + name, function () { k.remove(name); }); });
+  } });
+  openSheet(name, items);
+}
+var SHOPS = { names: storeNames, counts: storeCounts, exists: storeExists, move: moveShop,
+  warning: function (n, c) { return "למחוק את " + n + "?" + (c ? " יחד איתה יימחקו גם המחירים שנשמרו בה (" + c + ")." : ""); },
+  remove: function (n) {
+    store.state.products.forEach(function (p) { p.entries = p.entries.filter(function (e) { return storeKey(e.storeName) !== n; }); });
+    store.state.stores = store.state.stores.filter(function (s) { return s !== n; });
+    if (view.filter.store === n) view.filter.store = "";
+    if (currentShop() === n) setCurrentShop("");
+  } };
+var CATS = { names: categories, counts: categoryCounts, exists: categoryExists, move: moveCategory,
+  warning: function (n, c) { return "למחוק את הקטגוריה " + n + "?" + (c ? " המוצרים שבה (" + c + ") יישארו, ללא קטגוריה." : ""); },
+  remove: function (n) { moveCategory(n, ""); } };
+
+/* ---------- backup ---------- */
+function exportFile() {
+  var a = document.createElement("a"), url = URL.createObjectURL(new Blob([JSON.stringify(store.state, null, 2)], { type: "application/json" }));
+  a.href = url; a.download = "market-vault-" + todayISO() + ".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  markExported(); render();
+}
+function importFile(file) {
+  file.text().then(function (text) {
+    var r = validateImport(text);
+    if (r.error) { say("הקובץ לא נטען. " + r.error + " הנתונים הקיימים לא השתנו."); return; }
+    return askChoice("בקובץ יש " + r.data.products.length + " מוצרים. מה לעשות איתם?", [
+      { label: "להוסיף לקיימים", value: "merge", cls: "btn--primary" }, { label: "להחליף את הכל", value: "replace", cls: "btn--danger" }, { label: "ביטול", value: null }
+    ]).then(function (mode) {
+      if (!mode) return;
+      if (!lsSet(KEY_BACKUP, JSON.stringify(store.state))) { say("אין מקום לשמור עותק של המצב הנוכחי, ולכן הקובץ לא נטען."); return; }
+      commit("הקובץ נטען", function () { store.state = mode === "replace" ? r.data : mergeInto(store.state, r.data); });
+    });
+  }, function () { say("לא הצלחנו לקרוא את הקובץ."); });
+}
+function restore() {
+  ask("לחזור למצב שלפני הטעינה האחרונה? השינויים שנעשו מאז יוחלפו.", "חזרה", true).then(function (yes) {
+    if (!yes) return;
+    var old;
+    try { old = normalizeState(JSON.parse(lsGet(KEY_BACKUP))); } catch (e) { say("העותק פגום ואי אפשר לטעון אותו."); return; }
+    commit("המצב הקודם שוחזר", function () { store.state = old; });
+  });
+}
+
+export var settingsActions = {
+  "fill-queue": startFillQueue,
+  "per-kilo": function () {
+    var list = perKiloEntries();
+    var names = list.slice(0, 4).map(function (x) { return x.product.name + " ₪" + x.entry.history[x.entry.history.length - 1].price; }).join(", ");
+    ask("בהערה של " + list.length + " מחירים כתוב ״לקילו״, למשל: " + names + ". לסמן אותם כמחיר לקילו אחד?", "סימון").then(function (yes) {
+      if (yes) commit(list.length + " מחירים הושלמו", function () { applyPerKilo(list); });
+    });
+  },
+  "export": exportFile,
+  "import": function () { el("importFile").click(); },
+  restore: restore,
+  "note-close": function () { store.note = ""; render(); },
+  "shop-add": newShop, "category-add": newCategory,
+  "shop-edit": function (d) { editName(d.n, SHOPS); },
+  "category-edit": function (d) { editName(d.n, CATS); }
+};
+export function wireSettings() {
+  el("importFile").addEventListener("change", function () { if (this.files[0]) importFile(this.files[0]); this.value = ""; });
+  document.addEventListener("toggle", function (ev) { if (ev.target.dataset && ev.target.dataset.keep) expanded[ev.target.dataset.keep] = ev.target.open; }, true);
+}

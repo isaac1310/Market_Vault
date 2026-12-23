@@ -1,27 +1,59 @@
-/* Build MARKET-VAULT from a single source.
+/* Build Market Vault from src/. No dependencies.
  *
- *   price-tracker.html  ──┬──> deploy/index.html   (+ sw.js, manifest, icons, fonts)
- *                         └──> vault-mart.html     (standalone: everything inlined)
+ *   src/index.html + src/styles/ + src/js/  ──┬──> deploy/index.html  (+ sw.js, manifest, icons, fonts)
+ *                                             └──> vault-mart.html    (standalone: one file)
  *
- * Nothing in deploy/ is edited by hand and nothing there is committed — Vercel
- * runs this on every deploy, so a stale build is impossible.
+ * Nothing in deploy/ is edited by hand or committed — Vercel runs this on every
+ * push. The logic suite runs first, so a failing check cannot ship.
  *
  *   node build.mjs
  */
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { join, dirname, normalize } from "node:path";
+import { runLogicTests } from "./tests/run.mjs";
 
-const SRC = "price-tracker.html";
 const OUT = "deploy";
 const ASSETS = "assets";
 
-const app = readFileSync(SRC, "utf8");
-const version = (app.match(/APP_VERSION = "([^"]+)"/) || [])[1] || "0.0.0";
+const tests = await runLogicTests();
+if (tests.failed) throw new Error("logic checks failed:\n  " + tests.results.filter((r) => !r.ok).map((r) => r.name).join("\n  "));
+const version = tests.version;
 
-/* fail loudly rather than shipping a broken app */
-const script = app.match(/<script>\s*"use strict"[\s\S]*?<\/script>/);
-if (!script) throw new Error("could not find the main script block in " + SRC);
-new Function(script[0].replace(/^<script>/, "").replace(/<\/script>$/, ""));
+/* ---- bundle ----
+   Modules are joined, dependencies first, into one function. That only works
+   while every top-level name is unique and there are no import cycles, so both
+   are errors here rather than surprises in the browser. */
+function bundle(entry) {
+  const done = new Set(), active = [], owner = new Map(), parts = [];
+  (function visit(file) {
+    if (done.has(file)) return;
+    if (active.includes(file)) throw new Error("import cycle: " + [...active, file].join(" → "));
+    active.push(file);
+    const src = readFileSync(file, "utf8");
+    const body = src.replace(/^import\s+\{([^}]*)\}\s+from\s+"([^"]+)";[ \t]*\n/gm, (_, names, from) => {
+      if (/\sas\s/.test(names)) throw new Error(file + ": renamed imports are not supported");
+      const dep = normalize(join(dirname(file), from));
+      visit(dep);
+      for (const n of names.split(",").map((x) => x.trim()).filter(Boolean))
+        if (owner.get(n) !== dep) throw new Error(`${file}: "${n}" is not declared in ${dep}`);
+      return "";
+    }).replace(/^export (?=var |function |const |let )/gm, "");
+    if (/^(import|export)\b/m.test(body)) throw new Error(file + ": unsupported import/export form");
+    for (const m of body.matchAll(/^(?:var|let|const|function) ([\w$]+)/gm)) {
+      if (owner.has(m[1])) throw new Error(`"${m[1]}" is declared in both ${owner.get(m[1])} and ${file}`);
+      owner.set(m[1], file);
+    }
+    parts.push(`/* ==== ${file} ==== */\n${body.trim()}\n`);
+    active.pop(); done.add(file);
+  })(normalize(entry));
+  return `"use strict";\n(function () {\n${parts.join("\n")}\n})();`;
+}
+const script = bundle("src/js/main.mjs");
+new Function(script);
+const styles = ["fonts", "app"].map((n) => readFileSync(`src/styles/${n}.css`, "utf8")).join("\n");
+const app = readFileSync("src/index.html", "utf8")
+  .replace("/*STYLES*/", () => "\n" + styles)
+  .replace("/*SCRIPT*/", () => "\n" + script + "\n");
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, "fonts"), { recursive: true });
@@ -43,16 +75,16 @@ if (unreferenced.length) console.warn("  ! fonts present but unreferenced by any
 for (const f of fonts) copyFileSync(join(ASSETS, "fonts", f), join(OUT, "fonts", f));
 
 writeFileSync(join(OUT, "manifest.webmanifest"), JSON.stringify({
-  name: "MARKET-VAULT · מעקב מחירים",
-  short_name: "MARKET-VAULT",
+  name: "Market Vault · השוואת מחירים",
+  short_name: "Market Vault",
   lang: "he",
   dir: "rtl",
   start_url: "./",
   scope: "./",
   display: "standalone",
   orientation: "portrait",
-  background_color: "#0b0f0a",
-  theme_color: "#0b0f0a",
+  background_color: "#f4f6f5",
+  theme_color: "#f4f6f5",
   icons: [
     { src: "./icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
     { src: "./icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }
@@ -129,16 +161,17 @@ self.addEventListener("fetch", function (ev) {
 /* ---- 2. standalone build ---- */
 const icon = "data:image/png;base64," + readFileSync(join(ASSETS, "icon-192.png")).toString("base64");
 const inlineManifest = "data:application/manifest+json," + encodeURIComponent(JSON.stringify({
-  name: "MARKET-VAULT · מעקב מחירים",
-  short_name: "MARKET-VAULT",
+  name: "Market Vault · השוואת מחירים",
+  short_name: "Market Vault",
   lang: "he", dir: "rtl", display: "standalone",
-  background_color: "#0b0f0a", theme_color: "#0b0f0a",
+  background_color: "#f4f6f5", theme_color: "#f4f6f5",
   icons: [{ src: icon, sizes: "192x192", type: "image/png" }]
 }));
 
 let standalone = app
   .replace('<link rel="manifest" href="./manifest.webmanifest">', `<link rel="manifest" href="${inlineManifest}">`)
-  .replace('<link rel="apple-touch-icon" href="./icon-192.png">', `<link rel="apple-touch-icon" href="${icon}">`);
+  .replace('<link rel="apple-touch-icon" href="./icon-192.png">', `<link rel="apple-touch-icon" href="${icon}">`)
+  .replace('<link rel="icon" href="./icon-192.png">', `<link rel="icon" href="${icon}">`);
 
 if (standalone.includes('href="./manifest.webmanifest"') || standalone.includes('href="./icon-192.png"'))
   throw new Error("standalone build still references external files");

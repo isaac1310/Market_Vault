@@ -60,14 +60,14 @@
   <div class="device" id="device">
     <span class="notch"></span>
     <div class="screen" id="screen">
-      <iframe id="app" src="./price-tracker.html" title="VAULT-MART"></iframe>
+      <iframe id="app" src="./deploy/index.html" title="VAULT-MART"></iframe>
     </div>
   </div>
 
   <p class="meta">
     זו הדמיה בגודל אמיתי של שטח המסך (CSS pixels). היא לא משחזרת את צפיפות
     הפיקסלים של המכשיר — לבדיקת חדות הגרפים והטקסט פתח את
-    <code>price-tracker.html</code> בטלפון עצמו.
+    <code>deploy/index.html</code> בטלפון עצמו.
   </p>
 
 <script>
@@ -104,10 +104,10 @@
   });
   document.getElementById("reload").addEventListener("click", function () {
     var f = document.getElementById("app");
-    f.src = "./price-tracker.html?v=" + Date.now();
+    f.src = "./deploy/index.html?v=" + Date.now();
   });
   document.getElementById("openNew").addEventListener("click", function () {
-    window.open("./price-tracker.html", "_blank");
+    window.open("./deploy/index.html", "_blank");
   });
 
   fitToWindow();
