@@ -8,7 +8,7 @@ import { KEY_EXPORTED, backupOverdue, currentShop, lastExportDate, lsSet, save, 
 import { applyPerKilo, categoriesBySize, filterHidesProduct, perKiloEntries, productNameTaken, storeCounts, storeKey, storeNames, view } from "./catalog.mjs";
 import { adoptBasis, checkPrice, median, priceVerdict, rankEntries, trendOf, usualPack } from "./pricing.mjs";
 import { basketFor, basketRanking, bestSplit, storeStats } from "./basket.mjs";
-import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit } from "./compare.mjs";
+import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit, startOffer } from "./compare.mjs";
 import { parseProductPaste } from "./paste.mjs";
 
 export function snap(qty, size, unit, price, date, isSale) {
@@ -518,8 +518,22 @@ export function selfTests() {
   });
   t("בדיקת מחיר — אריזה רגילה: קודם מהחנות הזאת, אחר כך מכל חנות", function () {
     var p = product("x", [entryOf("א", [snap(4, 98, "g", 20, "2026-01-01")]), entryOf("ב", [snap(8, 98, "g", 40, "2026-05-01")])]);
-    return usualPack(p, "א").qty === 4 && usualPack(p, "ג").qty === 8 && usualPack(product("y", []), "א") === null &&
-      usualPack(product("z", [], { defaultUnit: "kg" }), "א").unit === "kg";
+    return usualPack(p, "א").qty === 4 && usualPack(p, "ג").qty === 8 && usualPack(product("y", []), "א") === null;
+  });
+  t("אריזה חדשה — אריזה אחת, גודל 1, ק״ג, מחיר ריק", function () {
+    var o = blankOffer();
+    return o.qty === "1" && o.size === "1" && o.unit === "kg" && o.price === "";
+  });
+  t("אריזה חדשה — במוצר שנמדד ביחידות או במ״ל לא מנחשים קילו", function () {
+    var kind = function (u) { var o = startOffer(product("y", [], { defaultUnit: u })); return o.unit + o.size; };
+    return kind("g") === "kg1" && kind("kg") === "kg1" && kind("l") === "l1" && kind("ml") === "ml" && kind("unit") === "unit";
+  });
+  t("החלפת יחידה — ה-1 של ברירת המחדל לא הופך לגרם אחד, וגודל שהוקלד נשמר", function () {
+    return withCalc([{ size: 1, unit: "kg", price: "" }, { size: 1, unit: "kg", price: "" }, { size: 5, unit: "kg", price: 9 }], function () {
+      setOfferUnit(0, "g"); setOfferUnit(2, "g");
+      var o = compare.offers;
+      return o[0].size === "" && o[1].unit === "g" && o[1].size === "" && o[2].size === "5";
+    });
   });
   t("תאריך — מוצג יום/חודש/שנה", function () { return shortDate("2026-07-02") === "02/07/26" && shortDate("") === ""; });
   return T;

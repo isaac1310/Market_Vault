@@ -127,6 +127,5 @@ export function usualPack(product, shop) {
     if (!any || s.date > any.date) any = s;
     if (storeKey(e.storeName) === storeKey(shop) && (!here || s.date > here.date)) here = s;
   });
-  if (here || any) return here || any;
-  return product.defaultUnit === "kg" ? { qty: 1, size: 1, unit: "kg" } : null; /* sold by weight */
+  return here || any;
 }

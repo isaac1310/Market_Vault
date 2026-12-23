@@ -1,13 +1,24 @@
 /* The pack in your hand, and optionally one or two more beside it. */
-import { UNITS, BASES, cur } from "./units.mjs";
+import { UNITS, BASES, basisOf, cur } from "./units.mjs";
 import { num } from "./format.mjs";
 import { KEY_CALC, lsGet, lsSet } from "./store.mjs";
 import { storeKey, findProduct } from "./catalog.mjs";
 
 export var OFFER_NAMES = ["אריזה א׳", "אריזה ב׳", "אריזה ג׳"];
 
+/* One kilo until told otherwise. Only kilos and litres are commonly sold by the
+   one; "1 gram" or "1 diaper" would be a wrong answer waiting to be saved. */
+function sizeFor(unit) { return unit === "kg" || unit === "l" ? "1" : ""; }
 export function blankOffer(unit) {
-  return { qty: "1", size: "", unit: unit || "g", price: "", brand: "", isSale: false, regular: "" };
+  unit = unit || "kg";
+  return { qty: "1", size: sizeFor(unit), unit: unit, price: "", brand: "", isSale: false, regular: "" };
+}
+/* nothing typed: still the pack the app itself put there */
+export function untouched(o) { return o.price === "" && o.qty === "1" && (o.size === "" || o.size === sizeFor(o.unit)); }
+/* a product with no pack on record: a kilo if it is weighed, else its own unit and no size */
+export function startOffer(product) {
+  var b = basisOf(product);
+  return blankOffer(b.dim === "mass" ? "kg" : BASES[product.defaultUnit] ? product.defaultUnit : "unit");
 }
 export var compare = {
   offers: [blankOffer(), blankOffer(), blankOffer()],
@@ -53,8 +64,8 @@ export function calcVerdict() {
 
 /* The unit almost always matches across packs, so an untouched pack follows. */
 export function setOfferUnit(i, unit) {
-  compare.offers[i].unit = unit;
-  compare.offers.forEach(function (o, j) { if (j > i && o.size === "" && o.price === "") o.unit = unit; });
+  function set(o) { if (o.size === "" || o.size === sizeFor(o.unit)) o.size = sizeFor(unit); o.unit = unit; }
+  compare.offers.forEach(function (o, j) { if (j === i || (j > i && untouched(o))) set(o); });
 }
 
 /* Same shop and pack seen before → a newer price for it, not a second row that
@@ -82,8 +93,10 @@ export function loadCompare() {
         price: String(o.price || ""), brand: String(o.brand || ""), isSale: !!o.isSale, regular: String(o.regular || "") };
     });
     compare.count = c.count === 3 ? 3 : c.count === 2 ? 2 : 1;
-    while (compare.count > 1 && !compare.offers[compare.count - 1].price && !compare.offers[compare.count - 1].size) compare.count--;
+    while (compare.count > 1 && untouched(compare.offers[compare.count - 1])) compare.count--;
     compare.productId = c.product && findProduct(c.product) ? c.product : null;
+    /* an empty check saved before kilos became the default */
+    if (!compare.productId && compare.count === 1 && untouched(compare.offers[0]) && !compare.offers[0].size) compare.offers = [blankOffer(), blankOffer(), blankOffer()];
   } catch (e) { /* unreadable: start blank */ }
 }
 export function clearCompare() {
