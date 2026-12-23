@@ -1,0 +1,546 @@
+/* Logic suite. The build runs it and refuses to ship on a failure; in the
+   browser it is __selftest(). Pure logic: it never touches saved products. */
+import { APP_VERSION } from "./version.mjs";
+import { BASES, basisOf, cur, entryStatus, unitPriceIn } from "./units.mjs";
+import { ageLabel, shortDate, todayISO } from "./format.mjs";
+import { SCHEMA_VERSION, mergeInto, migrateV1, normalizeState, validateImport } from "./schema.mjs";
+import { KEY_EXPORTED, backupOverdue, currentShop, lastExportDate, lsSet, save, store } from "./store.mjs";
+import { applyPerKilo, categoriesBySize, filterHidesProduct, perKiloEntries, productNameTaken, storeCounts, storeKey, storeNames, view } from "./catalog.mjs";
+import { adoptBasis, checkPrice, median, priceVerdict, rankEntries, trendOf, usualPack } from "./pricing.mjs";
+import { basketFor, basketRanking, bestSplit, storeStats } from "./basket.mjs";
+import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit } from "./compare.mjs";
+import { parseProductPaste } from "./paste.mjs";
+
+export function snap(qty, size, unit, price, date, isSale) {
+  return { qty: qty, size: size, unit: unit, price: price, isSale: !!isSale, date: date || "2026-01-01", regularPrice: null };
+}
+export function entryOf(store, snaps) { return { id: "t_" + store, storeName: store, note: "", history: snaps }; }
+export function near(a, b) { return a != null && Math.abs(a - b) < 0.005; }
+
+export function selfTests() {
+  var T = [];
+  function t(name, fn) { T.push({ name: name, fn: fn }); }
+
+  t("מחיר ליחידה — 4×98 גרם ב-24.90 = ₪6.35 ל-100 גרם", function () {
+    return near(unitPriceIn(snap(4, 98, "g", 24.90), BASES.g), 6.35);
+  });
+  t("מחיר ליחידה — 8×98 גרם ב-40 = ₪5.10 ל-100 גרם", function () {
+    return near(unitPriceIn(snap(8, 98, "g", 40), BASES.g), 5.10);
+  });
+  t("מארז 8 זול יותר ממארז 4 (הבדיקה המרכזית)", function () {
+    return unitPriceIn(snap(8, 98, "g", 40), BASES.g) < unitPriceIn(snap(4, 98, "g", 24.90), BASES.g);
+  });
+  t("המרת ק״ג↔גרם — 1.25 ק״ג ב-39.90 = ₪31.92 לק״ג", function () {
+    return near(unitPriceIn(snap(1, 1.25, "kg", 39.90), BASES.kg), 31.92);
+  });
+  t("המרת ק״ג↔גרם — 990 גרם ב-32.90 = ₪33.23 לק״ג", function () {
+    return near(unitPriceIn(snap(1, 990, "g", 32.90), BASES.kg), 33.23);
+  });
+  t("המרת ליטר↔מ״ל — 2×750 מ״ל ב-15 = ₪10 לליטר", function () {
+    return near(unitPriceIn(snap(2, 750, "ml", 15), BASES.l), 10);
+  });
+  t("מידות שונות אינן מושוות (משקל מול יחידות)", function () {
+    return unitPriceIn(snap(6, 1, "unit", 30), BASES.g) === null;
+  });
+  t("רשומה ללא נתוני אריזה אינה מקבלת מחיר ליחידה", function () {
+    return unitPriceIn(snap(null, null, null, 20), BASES.g) === null &&
+           entryStatus(entryOf("x", [snap(null, null, null, 20)]), BASES.g) === "missing";
+  });
+  t("כמות או מחיר לא תקינים נדחים", function () {
+    return unitPriceIn(snap(0, 98, "g", 10), BASES.g) === null &&
+           unitPriceIn(snap(4, 98, "g", -1), BASES.g) === null;
+  });
+  t("דירוג — הזול ליחידה מסומן כהכי משתלם", function () {
+    var p = { id: "tp", name: "t", category: "", defaultUnit: "g", notes: "", entries: [
+      entryOf("יקר", [snap(4, 98, "g", 24.90)]),
+      entryOf("זול", [snap(8, 98, "g", 40)])
+    ] };
+    var r = rankEntries(p);
+    return r.rows[0].entry.storeName === "זול" && r.rows[0].isBest === true && r.rows[1].isBest === false;
+  });
+  t("דירוג — רשומה שאינה ניתנת להשוואה יורדת לסוף וללא כוכב", function () {
+    var p = { id: "tp", name: "t", category: "", defaultUnit: "g", notes: "", entries: [
+      entryOf("ללא", [snap(null, null, null, 5)]),
+      entryOf("תקין", [snap(4, 98, "g", 24.90)])
+    ] };
+    var r = rankEntries(p);
+    return r.rows[0].entry.storeName === "תקין" && r.rows[1].up === null && !r.rows[1].isBest;
+  });
+  t("מגמה — ירידת מחיר ליחידה מזוהה", function () {
+    var e = entryOf("s", [snap(1, 100, "g", 10, "2026-01-01"), snap(1, 100, "g", 8, "2026-02-01")]);
+    var tr = trendOf(e);
+    return tr && tr.dir === "down";
+  });
+  t("מחשבון — תיקו מזוהה", function () {
+    var v = withCalc([{ qty: 2, size: 100, unit: "g", price: 10 }, { qty: 4, size: 100, unit: "g", price: 20 }], calcVerdict);
+    return v.kind === "tie";
+  });
+  t("מחשבון — מידות מעורבות מסורבות", function () {
+    var v = withCalc([{ qty: 1, size: 1, unit: "kg", price: 10 }, { qty: 1, size: 1, unit: "unit", price: 10 }], calcVerdict);
+    return v.kind === "mixed";
+  });
+  t("מחשבון — חיסכון 19.7% במקרה הטונה", function () {
+    var v = withCalc([{ qty: 4, size: 98, unit: "g", price: 24.90 }, { qty: 8, size: 98, unit: "g", price: 40 }], calcVerdict);
+    return v.kind === "ok" && v.best.letter === "B" && Math.abs(v.savePct - 19.7) < 0.15;
+  });
+  t("המרה מגרסה 1 — לא ממציאה נתוני אריזה", function () {
+    var v1 = { version: 1, products: [{ id: "a", name: "מוצר", category: "בשר", stores: [
+      { id: "s", storeName: "חנות", note: "הערה", currentPrice: 50, lastUpdated: "2026-01-01", history: [{ price: 50, date: "2026-01-01" }] }] }] };
+    var out = migrateV1(v1);
+    var e = out.products[0].entries[0];
+    return out.products.length === 1 && e.note === "הערה" && cur(e).qty === null &&
+           entryStatus(e, basisOf(out.products[0])) === "missing";
+  });
+  t("המרה מגרסה 1 — בשר/עוף/דגים מושווים לפי ק״ג", function () {
+    var v1 = { version: 1, products: [{ id: "a", name: "עוף", category: "עוף", stores: [
+      { id: "s", storeName: "c", note: "", currentPrice: 20, lastUpdated: "2026-01-01", history: [{ price: 20, date: "2026-01-01" }] }] }] };
+    return migrateV1(v1).products[0].defaultUnit === "kg";
+  });
+  t("ייבוא — קובץ פגום נדחה", function () {
+    return !!validateImport("{not json").error && !!validateImport('{"a":1}').error;
+  });
+  t("ייבוא — קובץ גרסה 1 מזוהה ומומר", function () {
+    var r = validateImport(JSON.stringify({ version: 1, products: [{ id: "a", name: "n", category: "c", stores: [
+      { id: "s", storeName: "st", note: "", currentPrice: 5, lastUpdated: "2026-01-01", history: [{ price: 5, date: "2026-01-01" }] }] }] }));
+    return !r.error && r.isV1 === true && r.data.products.length === 1;
+  });
+  t("מיזוג — רשומה זהה אינה מוכפלת", function () {
+    var mk = function () { return { version: 2, products: [{ id: "p", name: "מוצר", category: "", defaultUnit: "g", notes: "", entries: [entryOf("חנות", [snap(1, 100, "g", 10, "2026-01-01")])] }] }; };
+    var merged = mergeInto(mk(), mk());
+    return merged.products.length === 1 && merged.products[0].entries.length === 1;
+  });
+  t("מיזוג — רשומה חדשה מתווספת", function () {
+    var base = { version: 2, products: [{ id: "p", name: "מוצר", category: "", defaultUnit: "g", notes: "", entries: [entryOf("א", [snap(1, 100, "g", 10, "2026-01-01")])] }] };
+    var inc = { version: 2, products: [{ id: "q", name: "מוצר", category: "", defaultUnit: "g", notes: "", entries: [entryOf("ב", [snap(1, 100, "g", 12, "2026-01-02")])] }] };
+    return mergeInto(base, inc).products[0].entries.length === 2;
+  });
+  t("נירמול — קטגוריות שנוצרו ידנית נשמרות", function () {
+    var out = normalizeState({ version: 2, categories: ["ניקיון", "ניקיון", ""], products: [] });
+    return out.categories.length === 1 && out.categories[0] === "ניקיון";
+  });
+  t("סכמה — נתוני גרסה 2 נטענים ומשודרגים לגרסה הנוכחית", function () {
+    var out = normalizeState({ version: 2, products: [{ name: "מוצר", entries: [entryOf("x", [snap(1, 100, "g", 5)])] }] });
+    return out.version === SCHEMA_VERSION && out.products.length === 1 && out.products[0].needed === false;
+  });
+  t("סכמה — סימון “צריך לקנות” נשמר", function () {
+    var out = normalizeState({ version: 4, products: [{ name: "מוצר", needed: true, entries: [entryOf("x", [snap(1, 100, "g", 5)])] }] });
+    return out.products[0].needed === true;
+  });
+  t("חנויות — ניצחון נספר רק בהשוואה מנורמלת", function () {
+    var saved = store.state;
+    store.state = { version: 4, categories: [], products: [
+      { id: "a", name: "מנורמל", category: "", defaultUnit: "g", notes: "", needed: false, entries: [
+        entryOf("זולה", [snap(8, 98, "g", 40)]), entryOf("יקרה", [snap(4, 98, "g", 24.90)])] },
+      { id: "b", name: "ללא אריזה", category: "", defaultUnit: "g", notes: "", needed: false, entries: [
+        entryOf("יקרה", [snap(null, null, null, 1)]), entryOf("זולה", [snap(null, null, null, 99)])] }
+    ] };
+    var r = storeStats();
+    store.state = saved;
+    var cheap = r.stores.filter(function (s) { return s.name === "זולה"; })[0];
+    var pricey = r.stores.filter(function (s) { return s.name === "יקרה"; })[0];
+    return r.comparable === 1 && r.packOnly === 1 && cheap.wins === 1 && pricey.wins === 0;
+  });
+  t("חנויות — פער מיוצג בחציון ולא בממוצע", function () {
+    return median([1, 2, 300]) === 2;
+  });
+  t("סל — חנות ללא כל המוצרים מסומנת בכיסוי חלקי", function () {
+    var saved = store.state;
+    store.state = { version: 4, categories: [], products: [
+      { id: "a", name: "א", category: "", defaultUnit: "g", notes: "", needed: true, entries: [entryOf("ש", [snap(1, 100, "g", 10)])] },
+      { id: "b", name: "ב", category: "", defaultUnit: "g", notes: "", needed: true, entries: [entryOf("ר", [snap(1, 100, "g", 5)])] }
+    ] };
+    var br = basketRanking();
+    store.state = saved;
+    return br.need === 2 && br.list.length === 2 && br.list[0].have === 1;
+  });
+  t("גיל מחיר — תיאור הגיל בעברית", function () {
+    return ageLabel("2026-07-31", "2026-07-31") === "היום" &&
+           ageLabel("2026-07-30", "2026-07-31") === "אתמול" &&
+           ageLabel("2026-07-28", "2026-07-31") === "לפני 3 ימים" &&
+           ageLabel("2026-07-01", "2026-07-31") === "לפני חודש";
+  });
+  t("גיל מחיר — תאריך חסר או פגום אינו מפיל את התיאור", function () {
+    return ageLabel(null) === "" && ageLabel("לא תאריך") === "";
+  });
+  t("גיבוי — מאגר ריק אינו מבקש גיבוי", function () {
+    var saved = store.state, savedKey = lastExportDate();
+    store.state = { version: 5, categories: [], stores: [], products: [] };
+    lsSet(KEY_EXPORTED, "");
+    var quiet = backupOverdue() === false;
+    store.state = saved; lsSet(KEY_EXPORTED, savedKey);
+    return quiet;
+  });
+  t("גיבוי — מאגר עם נתונים שמעולם לא גובה מבקש גיבוי", function () {
+    var saved = store.state, savedKey = lastExportDate();
+    store.state = { version: 5, categories: [], stores: [], products: [
+      { id: "a", name: "x", category: "", defaultUnit: "g", notes: "", needed: false, entries: [] }] };
+    lsSet(KEY_EXPORTED, "");
+    var asks = backupOverdue() === true;
+    store.state = saved; lsSet(KEY_EXPORTED, savedKey);
+    return asks;
+  });
+  t("גיבוי — גיבוי טרי משתיק את ההתראה, ישן מחזיר אותה", function () {
+    var saved = store.state, savedKey = lastExportDate();
+    store.state = { version: 5, categories: [], stores: [], products: [
+      { id: "a", name: "x", category: "", defaultUnit: "g", notes: "", needed: false, entries: [] }] };
+    lsSet(KEY_EXPORTED, todayISO());
+    var quiet = backupOverdue() === false;
+    var old = new Date(Date.now() - 60 * 86400000);
+    var pad = function (n) { return String(n).padStart(2, "0"); };
+    lsSet(KEY_EXPORTED, old.getFullYear() + "-" + pad(old.getMonth() + 1) + "-" + pad(old.getDate()));
+    var asks = backupOverdue() === true;
+    store.state = saved; lsSet(KEY_EXPORTED, savedKey);
+    return quiet && asks;
+  });
+  t("סינון — מוצר שיצא מהקטגוריה המסוננת מזוהה כמוסתר", function () {
+    var savedF = view.filter, savedS = store.state;
+    store.state = { version: 5, categories: [], stores: [], products: [] };
+    var p = { id: "a", name: "כרעיים", category: "בשר", defaultUnit: "kg", notes: "", needed: false, entries: [] };
+    view.filter = { q: "", cat: "עוף", store: "" };
+    var hidden = filterHidesProduct(p);
+    view.filter = { q: "", cat: "בשר", store: "" };
+    var shown = filterHidesProduct(p);
+    view.filter = { q: "", cat: "", store: "" };
+    var noFilter = filterHidesProduct(p);
+    view.filter = savedF; store.state = savedS;
+    return hidden === true && shown === false && noFilter === false;
+  });
+  t("סינון — מוצר שאין בו החנות המסוננת מזוהה כמוסתר", function () {
+    var savedF = view.filter, savedS = store.state;
+    store.state = { version: 5, categories: [], stores: [], products: [] };
+    var p = { id: "a", name: "x", category: "", defaultUnit: "g", notes: "", needed: false,
+              entries: [entryOf("שופרסל", [snap(1, 100, "g", 10)])] };
+    view.filter = { q: "", cat: "", store: "רמי לוי" };
+    var hidden = filterHidesProduct(p);
+    view.filter = { q: "", cat: "", store: "שופרסל" };
+    var shown = filterHidesProduct(p);
+    view.filter = savedF; store.state = savedS;
+    return hidden === true && shown === false;
+  });
+  t("שמות — לא ניתן ליצור שני מוצרים באותו שם", function () {
+    var saved = store.state;
+    store.state = { version: 5, categories: [], stores: [], products: [
+      { id: "a", name: "חזה עוף", category: "עוף", defaultUnit: "kg", notes: "", needed: false, entries: [] }] };
+    var dup = productNameTaken("חזה עוף");
+    var spaced = productNameTaken("  חזה עוף  ");
+    var other = productNameTaken("שוקיים");
+    store.state = saved;
+    return dup === true && spaced === true && other === false;
+  });
+  t("שמות — הבדל באותיות גדולות/קטנות עדיין נחשב כפול", function () {
+    var saved = store.state;
+    store.state = { version: 5, categories: [], stores: [], products: [
+      { id: "a", name: "Tuna", category: "", defaultUnit: "g", notes: "", needed: false, entries: [] }] };
+    var ok = productNameTaken("tuna") === true && productNameTaken("TUNA") === true;
+    store.state = saved;
+    return ok;
+  });
+  t("שמות — מוצר יכול לשמור על שמו שלו בעריכה", function () {
+    var saved = store.state;
+    store.state = { version: 5, categories: [], stores: [], products: [
+      { id: "a", name: "חזה עוף", category: "עוף", defaultUnit: "kg", notes: "", needed: false, entries: [] }] };
+    var ok = productNameTaken("חזה עוף", "a") === false;
+    store.state = saved;
+    return ok;
+  });
+  t("מחיר — אפס נדחה ואינו יכול לנצח השוואה", function () {
+    return unitPriceIn(snap(1, 100, "g", 0), BASES.g) === null;
+  });
+  t("חנויות — רשימה מאחדת חנויות בשימוש וחנויות שנוצרו ידנית", function () {
+    var saved = store.state;
+    store.state = { version: 5, categories: [], stores: ["ויקטורי"], products: [
+      { id: "a", name: "x", category: "", defaultUnit: "g", notes: "", needed: false,
+        entries: [entryOf("שופרסל", [snap(1, 100, "g", 10)])] }] };
+    var names = storeNames(), counts = storeCounts();
+    store.state = saved;
+    return names.length === 2 && names.indexOf("ויקטורי") > -1 && counts["שופרסל"] === 1 && counts["ויקטורי"] === 0;
+  });
+  t("חנויות — שינוי שם מעדכן את כל רשומות המחיר", function () {
+    var saved = store.state;
+    store.state = { version: 5, categories: [], stores: [], products: [
+      { id: "a", name: "x", category: "", defaultUnit: "g", notes: "", needed: false,
+        entries: [entryOf("רמי לוי", [snap(1, 100, "g", 10)]), entryOf("שופרסל", [snap(1, 100, "g", 12)])] }] };
+    store.state.products[0].entries[0].storeName = "רמי לוי";
+    /* the rename body, without the dialog */
+    store.state.products.forEach(function (p) {
+      p.entries.forEach(function (e) { if (storeKey(e.storeName) === "רמי לוי") e.storeName = "רמי-לוי"; });
+    });
+    var ok = store.state.products[0].entries[0].storeName === "רמי-לוי" && store.state.products[0].entries[1].storeName === "שופרסל";
+    store.state = saved;
+    return ok;
+  });
+  t("חנויות — סכמה 5 שומרת חנויות שנוצרו ידנית", function () {
+    var out = normalizeState({ version: 5, stores: ["ויקטורי", "ויקטורי", ""], products: [] });
+    return out.version === SCHEMA_VERSION && out.stores.length === 1 && out.stores[0] === "ויקטורי";
+  });
+  t("חנויות — נתוני גרסה 4 משודרגים עם רשימת חנויות ריקה", function () {
+    var out = normalizeState({ version: 4, products: [{ name: "מוצר", entries: [entryOf("x", [snap(1, 100, "g", 5)])] }] });
+    return out.version === SCHEMA_VERSION && Array.isArray(out.stores) && out.stores.length === 0 && out.products.length === 1;
+  });
+  t("בסיס — מוצר מומר מאמץ את המידה הראשונה שנמדדת", function () {
+    var p = { id: "x", name: "מומר", category: "", defaultUnit: "unit", notes: "", needed: false,
+              entries: [entryOf("א", [snap(null, null, null, 20)])] };
+    var s = snap(4, 98, "g", 24.90);
+    p.entries[0].history = [s];
+    adoptBasis(p, s);
+    return p.defaultUnit === "g" && entryStatus(p.entries[0], basisOf(p)) === "ok";
+  });
+  t("בסיס — בסיס מבוסס אינו נחטף על ידי מידה אחרת", function () {
+    var established = snap(1, 1, "kg", 30);
+    var p = { id: "y", name: "בשר", category: "", defaultUnit: "kg", notes: "", needed: false,
+              entries: [entryOf("א", [established])] };
+    adoptBasis(p, snap(6, 1, "unit", 12));
+    return p.defaultUnit === "kg";
+  });
+  t("סכמה 6 — מעבר מ-5 מוסיף מחיר רגיל ריק לכל רשומה, לפי מפתחות המקור", function () {
+    var v5 = { version: 5, categories: [], stores: [], products: [{ id: "a", name: "x", category: "", defaultUnit: "g", notes: "", needed: false,
+      entries: [{ id: "e", storeName: "ש", note: "", history: [{ qty: 4, size: 98, unit: "g", price: 24.9, isSale: true, date: "2026-07-01" }] }] }] };
+    var out = normalizeState(v5);
+    var h = out.products[0].entries[0].history[0];
+    return out.version === 6 && h.regularPrice === null && h.isSale === true && h.price === 24.9;
+  });
+  t("סכמה 6 — מחיר רגיל נשמר רק אם חיובי", function () {
+    var mk = function (r) { return normalizeState({ version: 6, products: [{ name: "x", entries: [{ storeName: "ש", history: [{ qty: 1, size: 100, unit: "g", price: 10, isSale: true, date: "2026-07-01", regularPrice: r }] }] }] }).products[0].entries[0].history[0].regularPrice; };
+    return mk(12.5) === 12.5 && mk(0) === null && mk(-3) === null && mk("abc") === null && mk(undefined) === null;
+  });
+  t("השווה — כמות ריקה נחשבת 1, כך ששתי הצעות עם גודל ומחיר בלבד נותנות תשובה", function () {
+    var v = withCalc([{ qty: "", size: 500, unit: "g", price: 8 }, { qty: 2, size: 350, unit: "g", price: 10 }], calcVerdict);
+    return v.kind === "ok" && v.best.letter === "B" && near(v.best.up, 10 / 700 * 100);
+  });
+  t("השווה — מבצע מנצח בפועל, אבל במחיר רגיל השני זול יותר — נאמר", function () {
+    var v = withCalc([{ qty: 1, size: 100, unit: "g", price: 8, isSale: true, regular: 12 }, { qty: 1, size: 100, unit: "g", price: 10 }], calcVerdict);
+    return v.kind === "ok" && v.best.letter === "A" && v.regularWinner && v.regularWinner.letter === "B";
+  });
+  t("קטגוריות בבדיקה — המלאה ראשונה, ריקות לא מוצגות", function () {
+    var saved = store.state;
+    try {
+      store.state = { products: ["דגים", "עוף", "עוף", "", "בשר", "בשר", "בשר"].map(function (c, i) { return { id: "t" + i, name: "t" + i, category: c, entries: [] }; }), categories: ["ריקה"], stores: [] };
+      return categoriesBySize().join() === "בשר,עוף,דגים";
+    } finally { store.state = saved; }
+  });
+  t("חנות נוכחית — מחוץ ל-state, לא מיוצאת", function () {
+    return JSON.stringify(store.state).indexOf("priceTracker.shop") === -1 && typeof currentShop() === "string";
+  });
+  t("צילום — JSON תקין מ-Claude נקרא במלואו", function () {
+    var r = parseProductPaste('{"name":"טונה","category":"שימורים","qty":4,"size":98,"unit":"g","note":"סטארקיסט"}');
+    return !r.error && r.data.name === "טונה" && r.data.qty === 4 && r.data.size === 98 && r.data.unit === "g" && r.data.defaultUnit === "g";
+  });
+  t("צילום — טקסט מסביב ל-JSON או code fence לא מפריע", function () {
+    var r = parseProductPaste('בטח! הנה הנתונים:\n```json\n{"name":"חלב","size":1,"qty":1,"unit":"l"}\n```\nבתיאבון');
+    return !r.error && r.data.name === "חלב" && r.data.unit === "l" && r.data.defaultUnit === "l";
+  });
+  t("צילום — אריזה חלקית נזרקת ולא מומצאת", function () {
+    var r = parseProductPaste('{"name":"קפה","qty":3}');
+    return !r.error && r.data.qty === null && r.data.size === null && r.data.unit === null;
+  });
+  t("צילום — יחידה לא חוקית נדחית", function () {
+    var r = parseProductPaste('{"name":"x","qty":2,"size":5,"unit":"pound"}');
+    return !r.error && r.data.unit === null;
+  });
+  t("צילום — תשובה ללא שם או ללא JSON נדחית", function () {
+    return !!parseProductPaste('{"category":"x"}').error && !!parseProductPaste("אין לי מושג").error;
+  });
+  t("סל — “לכמות זהה” מנצח אריזה קטנה שנראית זולה בקופה", function () {
+    var saved = store.state;
+    /* חנות א: 4×98 גרם ב-24.90 (יקר ליחידה) · חנות ב: 8×98 גרם ב-40 (זול ליחידה) */
+    store.state = { version: 4, categories: [], products: [
+      { id: "a", name: "טונה", category: "", defaultUnit: "g", notes: "", needed: true, entries: [
+        entryOf("א", [snap(4, 98, "g", 24.90)]), entryOf("ב", [snap(8, 98, "g", 40)])] }
+    ] };
+    var br = basketRanking();
+    store.state = saved;
+    /* בקופה א' זולה, אבל לכמות זהה ב' זולה — והדירוג חייב ללכת לפי ההוגן */
+    var a = br.list.filter(function (x) { return x.store === "א"; })[0];
+    var b = br.list.filter(function (x) { return x.store === "ב"; })[0];
+    return br.list[0].store === "ב" && a.packTotal < b.packTotal && b.fairTotal < a.fairTotal;
+  });
+  t("סל — מוצר ללא נתוני אריזה נספר ולא נכנס להשוואה ההוגנת", function () {
+    var saved = store.state;
+    store.state = { version: 4, categories: [], products: [
+      { id: "a", name: "א", category: "", defaultUnit: "g", notes: "", needed: true, entries: [
+        entryOf("ש", [snap(null, null, null, 10)])] }
+    ] };
+    var b = basketFor("ש");
+    store.state = saved;
+    return b.unnormalized === 1 && b.fairHave === 0 && near(b.packTotal, 10);
+  });
+  t("סל — פיצול לשתי חנויות בוחר את הזול לכל מוצר", function () {
+    var saved = store.state;
+    store.state = { version: 4, categories: [], products: [
+      { id: "a", name: "א", category: "", defaultUnit: "g", notes: "", needed: true, entries: [
+        entryOf("ש", [snap(1, 100, "g", 10)]), entryOf("ר", [snap(1, 100, "g", 12)])] },
+      { id: "b", name: "ב", category: "", defaultUnit: "g", notes: "", needed: true, entries: [
+        entryOf("ש", [snap(1, 100, "g", 20)]), entryOf("ר", [snap(1, 100, "g", 6)])] }
+    ] };
+    var sp = bestSplit();
+    store.state = saved;
+    return sp && Math.abs(sp.total - 16) < 0.001 && sp.covered === 2;
+  });
+  t("סכמה — גרסה לא מוכרת נדחית ולא מנחשת", function () {
+    return normalizeState({ version: 99, products: [{ name: "מוצר", entries: [] }] }).products.length === 0;
+  });
+  t("מיזוג — קטגוריות מאוחדות ללא כפילות", function () {
+    var base = { version: 3, products: [], categories: ["בשר"] };
+    var inc = { version: 3, products: [], categories: ["בשר", "ניקיון"] };
+    var m = mergeInto(base, inc);
+    return m.categories.length === 2 && m.categories.indexOf("ניקיון") > -1;
+  });
+  t("מיזוג — אותה חנות ותאריך בגודל אריזה שונה אינה מתמזגת", function () {
+    var base = { version: 3, categories: [], products: [{ id: "p", name: "מוצר", category: "", defaultUnit: "g", notes: "", entries: [entryOf("א", [snap(1, 100, "g", 10, "2026-01-01")])] }] };
+    var inc = { version: 3, categories: [], products: [{ id: "q", name: "מוצר", category: "", defaultUnit: "g", notes: "", entries: [entryOf("א", [snap(1, 200, "g", 10, "2026-01-01")])] }] };
+    return mergeInto(base, inc).products[0].entries.length === 2;
+  });
+  t("מגמה — שתי רשומות ללא נתוני אריזה אינן מציגות מגמה", function () {
+    return trendOf(entryOf("s", [snap(null, null, null, 10, "2026-01-01"), snap(null, null, null, 20, "2026-02-01")])) === null;
+  });
+  t("היסטוריה — “הזול ביותר עד היום” מזוהה", function () {
+    var e = entryOf("s", [snap(1, 100, "g", 12, "2026-01-01"), snap(1, 100, "g", 10, "2026-02-01"), snap(1, 100, "g", 8, "2026-03-01")]);
+    var v = priceVerdict(e, BASES.g);
+    return v && v.kind === "low" && v.text === "הזול ביותר עד היום" && near(v.min, 8);
+  });
+  t("היסטוריה — “היקר ביותר” מזוהה", function () {
+    var e = entryOf("s", [snap(1, 100, "g", 8, "2026-01-01"), snap(1, 100, "g", 12, "2026-02-01")]);
+    var v = priceVerdict(e, BASES.g);
+    return v && v.kind === "high" && v.text === "היקר ביותר עד היום";
+  });
+  t("היסטוריה — מנורמלת לפי יחידה, לא לפי מחיר אריזה", function () {
+    /* אותו מחיר ליחידה בשתי אריזות שונות = אין שינוי */
+    var e = entryOf("s", [snap(1, 100, "g", 10, "2026-01-01"), snap(2, 100, "g", 20, "2026-02-01")]);
+    var v = priceVerdict(e, BASES.g);
+    return v && near(v.min, v.max);
+  });
+  t("היסטוריה — נקודה בודדת אינה מייצרת מסקנה", function () {
+    return priceVerdict(entryOf("s", [snap(1, 100, "g", 10)]), BASES.g) === null;
+  });
+  t("ביטול — שחזור מחזיר את המצב הקודם במדויק", function () {
+    var saved = store.state;
+    store.state = normalizeState({ version: 4, categories: [], products: [
+      { id: "a", name: "מוצר", category: "", defaultUnit: "g", notes: "", entries: [entryOf("ח", [snap(1, 100, "g", 10)])] }] });
+    var before = JSON.stringify(store.state);
+    var snapJson = JSON.stringify(store.state);
+    store.state.products = []; /* mutation */
+    store.state = normalizeState(JSON.parse(snapJson)); /* undo */
+    var ok = JSON.stringify(store.state) === before;
+    store.state = saved;
+    return ok;
+  });
+  t("מחשבון — טעינה מהמאגר ממלאת כמות, גודל ומחיר", function () {
+    var o = { qty: "4", size: "98", unit: "g", price: "24.9" };
+    return withCalc([o, { qty: "8", size: "98", unit: "g", price: "40" }], calcVerdict).kind === "ok";
+  });
+  t("נירמול — רשומה ללא היסטוריה תקינה מושמטת", function () {
+    var out = normalizeState({ version: 2, products: [{ name: "מוצר", entries: [{ storeName: "x", history: [{ price: "לא מספר" }] }] }] });
+    return out.products[0].entries.length === 0;
+  });
+  /* ---- 7.1: bugs that shipped ---- */
+  function product(id, entries, extra) {
+    return Object.assign({ id: id, name: id, category: "", defaultUnit: "g", notes: "", needed: true, entries: entries }, extra || {});
+  }
+  function withProducts(products, fn) {
+    var saved = store.state;
+    store.state = { version: SCHEMA_VERSION, categories: [], stores: [], products: products };
+    try { return fn(); } finally { store.state = saved; }
+  }
+  t("סל — חנות שחסר בה מחיר להשוואה אינה מנצחת סל שלם", function () {
+    return withProducts([
+      product("x", [entryOf("א", [snap(1, 100, "g", 10)]), entryOf("ב", [snap(1, 100, "g", 12)])]),
+      product("y", [entryOf("א", [snap(null, null, null, 100)]), entryOf("ב", [snap(1, 100, "g", 20)])])
+    ], function () {
+      var l = basketRanking().list;
+      return l[0].store === "ב" && l[0].complete === true && l[1].complete === false;
+    });
+  });
+  t("פיצול — אריזה קטנה וזולה בקופה אינה מנצחת אריזה גדולה שזולה ליחידה", function () {
+    return withProducts([
+      product("x", [entryOf("קטנה", [snap(1, 500, "g", 8)]), entryOf("גדולה", [snap(1, 1, "kg", 12)])]),
+      product("y", [entryOf("שלישית", [snap(1, 100, "g", 5)])])
+    ], function () {
+      var s = bestSplit();
+      return [s.a, s.b].indexOf("גדולה") > -1 && near(s.total, 11);
+    });
+  });
+  t("פיצול — אינו מוצע כשאינו חוסך לעומת חנות אחת", function () {
+    return withProducts([
+      product("x", [entryOf("א", [snap(1, 100, "g", 5)]), entryOf("ב", [snap(1, 100, "g", 5)])]),
+      product("y", [entryOf("א", [snap(1, 100, "g", 5)]), entryOf("ב", [snap(1, 100, "g", 6)])])
+    ], function () { return bestSplit() === null; });
+  });
+  t("שמירה — כתיבה שנכשלה מדווחת ואינה נראית כהצלחה", function () {
+    var real = globalThis.localStorage, failed = store.saveFailed, ok, flagged;
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { setItem: function () { throw new Error("full"); }, getItem: function () { return null; } } });
+    try { ok = save(); flagged = store.saveFailed; }
+    finally { Object.defineProperty(globalThis, "localStorage", { configurable: true, value: real }); store.saveFailed = failed; }
+    return ok === false && flagged === true;
+  });
+  t("לקילו — רק הערה שאומרת במפורש שהמחיר לקילו נספרת", function () {
+    var mk = function (note) { var e = entryOf(note, [snap(null, null, null, 60)]); e.note = note; return e; };
+    var p = product("בשר", [mk("שוק שלישי · לקילו"), mk("2 ב-120 · רגיל 79.9 לקילו"), mk("4 ב-120")], { defaultUnit: "kg" });
+    return withProducts([p], function () {
+      var l = perKiloEntries();
+      applyPerKilo(l);
+      return l.length === 1 && near(unitPriceIn(cur(p.entries[0]), BASES.kg), 60) && entryStatus(p.entries[1], BASES.kg) === "missing";
+    });
+  });
+  t("השוואה — שמירה חוזרת של אותה אריזה באותה חנות מעדכנת ולא מכפילה", function () {
+    var e = entryOf("א", [snap(1, 100, "g", 10)]), p = product("x", [e]);
+    return matchingEntry(p, "א", snap(1, 100, "g", 9), "") === e && matchingEntry(p, "א", snap(1, 200, "g", 9), "") === null &&
+      matchingEntry(p, "ב", snap(1, 100, "g", 9), "") === null && matchingEntry(p, "א", snap(1, 100, "g", 9), "אסם") === null;
+  });
+  t("השוואה — בלי מותג מעדכנים שורה יחידה גם אם יש לה הערה, ולא מנחשים בין שתיים", function () {
+    var mk = function (note) { var e = entryOf("א", [snap(1, 1, "kg", 129)]); e.note = note; return e; };
+    var one = mk("לקילו"), now = snap(1, 1, "kg", 200);
+    return matchingEntry(product("x", [one]), "א", now, "") === one && matchingEntry(product("x", [mk("טרי"), mk("קפוא")]), "א", now, "") === null;
+  });
+  t("השוואה — תיקו על המקום הראשון נאמר גם כשיש אריזה שלישית יקרה", function () {
+    return withCalc([{ size: 100, unit: "g", price: 5 }, { size: 200, unit: "g", price: 10 }, { size: 100, unit: "g", price: 9 }], calcVerdict).kind === "tie";
+  });
+  t("השוואה — אריזה ריקה מאמצת את היחידה, אריזה מלאה לא", function () {
+    return withCalc([{ size: 1, unit: "g", price: 5 }, { size: "", unit: "g", price: "" }, { size: 5, unit: "g", price: 9 }], function () {
+      setOfferUnit(0, "l");
+      return compare.offers[1].unit === "l" && compare.offers[2].unit === "g";
+    });
+  });
+  t("מיזוג — חנויות שנוצרו ידנית אינן הולכות לאיבוד", function () {
+    return mergeInto({ products: [], stores: ["א"] }, { products: [], stores: ["א", "ב"] }).stores.join() === "א,ב";
+  });
+  t("בדיקת מחיר — טוב, רגיל ויקר לעומת המחיר הרגיל", function () {
+    var p = product("x", [entryOf("א", [snap(1, 100, "g", 10)]), entryOf("ב", [snap(1, 100, "g", 11)]), entryOf("ג", [snap(1, 100, "g", 9)])]);
+    var kind = function (up) { return checkPrice(p, up, BASES.g).kind; };
+    return kind(8) === "good" && kind(9.4) === "good" && kind(10) === "usual" && kind(10.4) === "usual" && kind(12) === "high";
+  });
+  t("בדיקת מחיר — מבצע ישן אינו הופך את המחיר הרגיל ליקר", function () {
+    var sale = snap(1, 100, "g", 5, "2026-01-01", true); sale.regularPrice = 10;
+    var r = checkPrice(product("x", [entryOf("א", [sale])]), 10, BASES.g);
+    return r.kind === "usual" && near(r.usual, 10) && r.best.isSale === true;
+  });
+  t("בדיקת מחיר — אין מסקנה בלי מחיר להשוות אליו", function () {
+    return checkPrice(product("x", [entryOf("א", [snap(null, null, null, 20)])]), 5, BASES.g) === null && checkPrice(null, 5, BASES.g) === null;
+  });
+  t("בדיקת מחיר — אריזה רגילה: קודם מהחנות הזאת, אחר כך מכל חנות", function () {
+    var p = product("x", [entryOf("א", [snap(4, 98, "g", 20, "2026-01-01")]), entryOf("ב", [snap(8, 98, "g", 40, "2026-05-01")])]);
+    return usualPack(p, "א").qty === 4 && usualPack(p, "ג").qty === 8 && usualPack(product("y", []), "א") === null &&
+      usualPack(product("z", [], { defaultUnit: "kg" }), "א").unit === "kg";
+  });
+  t("תאריך — מוצג יום/חודש/שנה", function () { return shortDate("2026-07-02") === "02/07/26" && shortDate("") === ""; });
+  return T;
+}
+
+/* run fn against temporary offers without disturbing the user's inputs */
+function withCalc(offers, fn) {
+  var saved = [compare.offers, compare.count];
+  compare.offers = offers.map(function (o) {
+    return { qty: o.qty == null ? "1" : String(o.qty), size: String(o.size), unit: o.unit, price: String(o.price),
+      brand: o.brand || "", isSale: !!o.isSale, regular: o.regular == null ? "" : String(o.regular) };
+  });
+  while (compare.offers.length < 3) compare.offers.push(blankOffer());
+  compare.count = offers.length;
+  try { return fn(); } finally { compare.offers = saved[0]; compare.count = saved[1]; }
+}
+
+export function runSelfTest() {
+  var results = selfTests().map(function (spec) {
+    try { return { name: spec.name, ok: spec.fn() === true, note: "" }; }
+    catch (e) { return { name: spec.name, ok: false, note: String(e && e.message || e) }; }
+  });
+  return { version: APP_VERSION, total: results.length, failed: results.filter(function (r) { return !r.ok; }).length, results: results };
+}

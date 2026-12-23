@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161d1a" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" href="./icon-192.png">
+<title>Market Vault · השוואת מחירים</title>
+<style>/*STYLES*/</style>
+</head>
+<body>
+<header class="appbar">
+  <span class="brand">Market Vault</span>
+  <button type="button" class="shop-chip" id="shopChip" data-act="shop-pick"></button>
+</header>
+<nav class="tabbar" id="tabbar" aria-label="ניווט ראשי"></nav>
+<main id="main"></main>
+
+<dialog id="sheetDlg" aria-labelledby="sheetTitle">
+  <div class="dlg__head"><h2 id="sheetTitle"></h2><button type="button" class="icon-btn" data-close aria-label="סגירה">✕</button></div>
+  <div class="dlg__search" id="sheetSearchWrap"><input type="search" id="sheetSearch" placeholder="חיפוש" aria-label="חיפוש ברשימה" autocomplete="off"></div>
+  <div class="dlg__scroll" id="sheetBody"></div>
+</dialog>
+
+<dialog id="productDlg" aria-labelledby="productDlgTitle"><form id="productForm" novalidate>
+  <div class="dlg__head"><h2 id="productDlgTitle"></h2><button type="button" class="icon-btn" data-close aria-label="סגירה">✕</button></div>
+  <div class="dlg__scroll dlg__pad">
+    <div class="field"><label for="pName">שם המוצר</label><input id="pName" autocomplete="off" maxlength="80"></div>
+    <div class="field"><label for="pCat">קטגוריה</label><div class="with-btn"><input id="pCat" maxlength="40" autocomplete="off" placeholder="ללא קטגוריה"><button type="button" class="btn" data-pick="cat">בחירה</button></div></div>
+    <div class="field"><label for="pUnit">איך להשוות את המחיר</label><select id="pUnit">
+      <option value="g">לפי 100 גרם</option><option value="kg">לפי קילו</option>
+      <option value="ml">לפי 100 מ״ל</option><option value="l">לפי ליטר</option><option value="unit">לפי יחידה</option></select></div>
+    <div class="field"><label for="pNotes">הערות</label><textarea id="pNotes" maxlength="500" rows="2"></textarea></div>
+    <p class="err" id="pErr" role="alert"></p>
+  </div>
+  <div class="dlg__foot"><button class="btn btn--primary btn--grow">שמירה</button></div>
+</form></dialog>
+
+<dialog id="entryDlg" aria-labelledby="entryDlgTitle"><form id="entryForm" novalidate>
+  <div class="dlg__head"><h2 id="entryDlgTitle"></h2><button type="button" class="icon-btn" data-close aria-label="סגירה">✕</button></div>
+  <div class="dlg__scroll dlg__pad">
+    <p class="hint" id="eContext"></p>
+    <div class="field"><label for="eStore">חנות</label><div class="with-btn"><input id="eStore" maxlength="60" autocomplete="off" placeholder="שם החנות"><button type="button" class="btn" data-pick="store">בחירה</button></div></div>
+    <div class="field"><label for="ePrice">מחיר בקופה, בשקלים</label><input id="ePrice" class="num" dir="ltr" inputmode="decimal" autocomplete="off"></div>
+    <button type="button" class="btn btn--full" id="ePerKilo">המחיר הוא לקילו</button>
+    <div class="grid3">
+      <div class="field"><label for="eSize">גודל אריזה</label><input id="eSize" class="num" dir="ltr" inputmode="decimal" autocomplete="off"></div>
+      <div class="field"><label for="eUnit">יחידה</label><select id="eUnit"></select></div>
+      <div class="field"><label for="eQty">כמה אריזות</label><input id="eQty" class="num" dir="ltr" inputmode="decimal" autocomplete="off"></div>
+    </div>
+    <p class="hint">לדוגמה, מארז של 4 קופסאות 98 גרם: גודל 98, יחידה גרם, 4 אריזות. בלי גודל המחיר יישמר, אבל לא ישתתף בהשוואה.</p>
+    <label class="switch"><input type="checkbox" id="eSale"><span>המחיר במבצע</span></label>
+    <div class="field" id="eRegWrap" hidden><label for="eRegular">מחיר רגיל, אם ידוע</label><input id="eRegular" class="num" dir="ltr" inputmode="decimal" autocomplete="off"></div>
+    <div class="grid2">
+      <div class="field"><label for="eDate">תאריך</label><input id="eDate" type="date"></div>
+      <div class="field"><label for="eNote">מותג או הערה</label><input id="eNote" maxlength="120" autocomplete="off"></div>
+    </div>
+    <p class="err" id="eErr" role="alert"></p>
+  </div>
+  <div class="dlg__foot"><button class="btn btn--primary btn--grow">שמירה</button><button type="button" class="btn" id="eSkip">דילוג</button></div>
+</form></dialog>
+
+<dialog id="pasteDlg" aria-labelledby="pasteTitle">
+  <div class="dlg__head"><h2 id="pasteTitle">הוספה מתמונה בעזרת Claude</h2><button type="button" class="icon-btn" data-close aria-label="סגירה">✕</button></div>
+  <div class="dlg__scroll dlg__pad">
+    <p class="hint">האפליקציה לא שולחת כלום. מעתיקים את ההנחיה, שולחים אותה ל-Claude יחד עם תמונה של המוצר, ומדביקים כאן את התשובה.</p>
+    <div class="field"><label for="pastePrompt">ההנחיה</label><textarea id="pastePrompt" readonly rows="3"></textarea></div>
+    <button type="button" class="btn btn--full" id="copyPrompt">העתקת ההנחיה</button>
+    <div class="field"><label for="pasteIn">התשובה של Claude</label><textarea id="pasteIn" rows="4" dir="auto"></textarea></div>
+    <p class="err" id="pasteErr" role="alert"></p>
+    <div id="pastePreview"></div>
+  </div>
+  <div class="dlg__foot"><button type="button" class="btn btn--primary btn--grow" id="pasteApply">המשך למחיר</button></div>
+</dialog>
+
+<dialog id="promptDlg" aria-labelledby="promptTitle"><form id="promptForm" novalidate>
+  <div class="dlg__head"><h2 id="promptTitle"></h2><button type="button" class="icon-btn" data-close aria-label="סגירה">✕</button></div>
+  <div class="dlg__pad"><div class="field"><label for="promptInput" id="promptLabel"></label><input id="promptInput" maxlength="80" autocomplete="off"></div><p class="err" id="promptErr" role="alert"></p></div>
+  <div class="dlg__foot"><button class="btn btn--primary btn--grow">שמירה</button></div>
+</form></dialog>
+
+<dialog id="askDlg" role="alertdialog" aria-labelledby="askText"><div class="dlg__pad"><p id="askText"></p></div><div class="dlg__foot" id="askFoot"></div></dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

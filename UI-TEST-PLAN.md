@@ -1,3 +1,5 @@
+> Written for the screens before v7.1. The current plan is `tests/TEST-PLAN-v7.1.0.md`.
+
 # VAULT-MART — UI / end-to-end test plan
 
 Target: `http://localhost:8123/price-tracker-v3.html`
