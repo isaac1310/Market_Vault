@@ -6,7 +6,7 @@ import { ageLabel, esc, moneyU, todayISO, trimNum, uid } from "../format.mjs";
 import { currentShop } from "../store.mjs";
 import { applyPerKilo, categoriesBySize, findProduct, perKiloEntries } from "../catalog.mjs";
 import { adoptBasis, checkPrice, usualPack } from "../pricing.mjs";
-import { OFFER_NAMES, basisForDim, blankOffer, calcVerdict, clearCompare, compare, matchingEntry, offerLabel, readOffer, saveCompare, setOfferUnit } from "../compare.mjs";
+import { OFFER_NAMES, basisForDim, blankOffer, calcVerdict, clearCompare, compare, matchingEntry, offerLabel, readOffer, saveCompare, setOfferUnit, startOffer, untouched } from "../compare.mjs";
 import { commit, el, icon, openSheet, render } from "../ui.mjs";
 import { likelyProducts, pickProduct, pickShop } from "../pickers.mjs";
 import { openProductSheet } from "./products.mjs";
@@ -21,7 +21,8 @@ function product() { return compare.productId ? findProduct(compare.productId) :
 function basisFor(o) {
   var p = product();
   if (p && basisOf(p).dim === o.dim) return basisOf(p);
-  return compare.count === 1 ? BASES[o.unit] : basisForDim(o.dim);
+  var same = compare.offers.slice(0, compare.count).every(function (x) { return x.unit === o.unit; });
+  return same ? BASES[o.unit] : basisForDim(o.dim);
 }
 function perUnit(o) { return o.price / o.base * basisFor(o).amount; }
 /* the pack a save would record, or null while there is no clear answer */
@@ -159,9 +160,11 @@ function nextField(f) {
 
 /* ---------- actions ---------- */
 function setProduct(p) {
+  var switched = !!compare.productId; /* then the pack on screen belongs to the last product */
   compare.productId = p.id;
   var pack = usualPack(p, currentShop()), o = compare.offers[0];
-  if (pack && (compare.count === 1 || !o.size)) { o.qty = String(pack.qty); o.size = trimNum(pack.size); setOfferUnit(0, pack.unit); }
+  if (pack && (compare.count === 1 || untouched(o))) { setOfferUnit(0, pack.unit); o.qty = String(pack.qty); o.size = trimNum(pack.size); }
+  else if (!pack && (untouched(o) || (switched && compare.count === 1))) { var s = startOffer(p); setOfferUnit(0, s.unit); o.qty = s.qty; o.size = s.size; }
   saveCompare(); render(); focusField("c0price");
 }
 function savePrice() {

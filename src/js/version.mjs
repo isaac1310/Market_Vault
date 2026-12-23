@@ -1,1 +1,1 @@
-export var APP_VERSION = "7.1.0";
+export var APP_VERSION = "7.1.1";
