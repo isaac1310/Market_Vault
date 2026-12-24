@@ -1,10 +1,10 @@
-/* Choosing or creating a shop, product or category from a list. */
-import { uid } from "./format.mjs";
+/* Choosing or creating a shop, product or department from a list. */
+import { esc, uid } from "./format.mjs";
 import { currentShop, setCurrentShop, store } from "./store.mjs";
 import { cur } from "./units.mjs";
-import { categories, categoryExists, productNameTaken, storeCounts, storeExists, storeKey, storeNames } from "./catalog.mjs";
+import { deptOfProduct, productNameTaken, storeCounts, storeExists, storeKey, storeNames } from "./catalog.mjs";
 import { compare } from "./compare.mjs";
-import { family, nameKey } from "./family.mjs";
+import { deptNames, family, knownDept, nameKey } from "./family.mjs";
 import { commit, el, openSheet, promptText, render } from "./ui.mjs";
 
 export function newShop() {
@@ -13,11 +13,13 @@ export function newShop() {
     return name;
   });
 }
-export function newCategory() {
-  return promptText("קטגוריה חדשה", "שם הקטגוריה", "", function (v) { return categoryExists(v) ? "הקטגוריה כבר ברשימה." : null; }).then(function (name) {
-    if (name) commit("", function () { store.state.categories.push(name); store.state.categories.sort(); });
-    return name;
-  });
+/* the departments in a form's drop-down; the last line adds one, for the family (see depts.mjs) */
+export var NEW_DEPT = "+";
+export function fillDepts(id, chosen) {
+  var names = deptNames(family.data), shared = family.status === "ready";
+  if (shared) chosen = knownDept(family.data, chosen); else if (names.indexOf(chosen) < 0) names.push(chosen);
+  el(id).innerHTML = names.map(function (d) { return "<option>" + esc(d) + "</option>"; }).join("") + (shared ? '<option value="' + NEW_DEPT + '">מחלקה חדשה…</option>' : "");
+  el(id).value = el(id).dataset.was = chosen; /* what "מחלקה חדשה…" goes back to when it is given up */
 }
 
 export function pickShop(then) {
@@ -51,18 +53,15 @@ export function pickProduct(then) {
       then(p);
     });
   } }];
-  likelyProducts().forEach(function (p) { items.push({ label: p.name, sub: p.category, selected: p.id === compare.productId, run: function () { then(p); } }); });
+  likelyProducts().forEach(function (p) { items.push({ label: p.name, sub: deptOfProduct(p), selected: p.id === compare.productId, run: function () { then(p); } }); });
   openSheet("מה בודקים?", items);
 }
 
-/* fills the shop or category field of an open form */
-export function pickForField(kind) {
-  var isShop = kind === "store", input = el(isShop ? "eStore" : "pCat");
+/* fills the shop field of the price form */
+export function pickForField() {
+  var input = el("eStore");
   function set(v) { if (v != null) input.value = v; input.focus(); }
-  var items = [{ label: isShop ? "חנות חדשה…" : "קטגוריה חדשה…", keep: true, run: function () { (isShop ? newShop() : newCategory()).then(set); } }];
-  if (!isShop) items.push({ label: "ללא קטגוריה", keep: true, run: function () { set(""); } });
-  (isShop ? storeNames() : categories()).forEach(function (n) {
-    items.push({ label: n, selected: input.value.trim() === n, run: function () { set(n); } });
-  });
-  openSheet(isShop ? "בחירת חנות" : "בחירת קטגוריה", items);
+  openSheet("בחירת חנות", [{ label: "חנות חדשה…", keep: true, run: function () { newShop().then(set); } }].concat(storeNames().map(function (n) {
+    return { label: n, selected: input.value.trim() === n, run: function () { set(n); } };
+  })));
 }

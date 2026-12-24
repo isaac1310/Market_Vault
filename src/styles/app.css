@@ -235,13 +235,15 @@ button.row { cursor: pointer; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 22px; background: var(--card); color: var(--ink); font: inherit; font-size: calc(15px * var(--text)); cursor: pointer; }
 .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
-.products { display: grid; gap: 8px; }
-@media (min-width: 800px) { .products { grid-template-columns: 1fr 1fr; } .chips { flex-wrap: wrap; } }
-.product { display: flex; align-items: stretch; background: var(--card); box-shadow: var(--shadow); border-radius: var(--radius); overflow: hidden; min-width: 0; }
-.product__main { flex: 1; min-width: 0; min-height: 68px; padding: 10px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.products { display: grid; }
+.products > :first-child { border-top: 0; }
+@media (min-width: 800px) { .products { grid-template-columns: 1fr 1fr; column-gap: 18px; } .products > :nth-child(2) { border-top: 0; } .chips { flex-wrap: wrap; } }
+.product { display: flex; align-items: stretch; min-width: 0; border-top: 1px solid var(--line); }
+.product__main { flex: 1; min-width: 0; min-height: 60px; padding: 10px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .product__main b { font-weight: 500; font-size: calc(17px * var(--text)); }
 .product__main .row__end { font-size: calc(18px * var(--text)); }
 .product__main .row__end.is-pack { color: var(--muted); font-weight: 400; }
+.product__main .row__end.is-add { color: var(--accent); font-size: calc(14px * var(--text)); font-weight: 400; }
 .product__need { width: 58px; border: 0; background: none; color: var(--muted); cursor: pointer; display: grid; place-items: center; flex: none; }
 .product__main:focus-visible, .product__need:focus-visible { outline-offset: -3px; }
 

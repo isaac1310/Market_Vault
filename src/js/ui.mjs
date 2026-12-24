@@ -75,7 +75,6 @@ export function render() {
 }
 /* a change that did not come from this screen: from another phone, or a late save */
 export function redrawShared() {
-  if (view.screen === "compare") return; /* shows nothing shared, and may be mid-typing */
   var quiet = screens[view.screen].quiet;
   if (quiet) quiet(); else render();
 }
@@ -142,6 +141,16 @@ export function change(label, ops, failed) {
   sendOps(ops).catch(failed || function () { toast("השינוי לא נשמר. כדאי לנסות שוב."); });
   if (label) toast(label, function () { change("", back); hideToast(); });
   return true;
+}
+/* One edit that touches this phone's prices and the family's lists together:
+   both or neither, and one undo for the two. */
+export function commitShared(label, edit, ops) {
+  if (!ops.length) return commit(label, edit);
+  if (!family.online) { toast("אין חיבור לאינטרנט, ולכן השינוי לא נשמר."); return false; }
+  var back = invertOps(family.data, ops), ok = commit(label, edit);
+  sendOps(ops).catch(function () { toast("השינוי ברשימות לא נשמר. כדאי לנסות שוב."); });
+  if (ok && label) toast(label, function () { undo(); change("", back); }, 7000);
+  return ok;
 }
 var toastTimer = null;
 export function toast(text, onUndo, ms) {

@@ -3,11 +3,11 @@
    also be dragged on the list itself. */
 import { esc, uid } from "../format.mjs";
 import { storeNames, view } from "../catalog.mjs";
-import { allLists, artOf, deleteListOps, deptOrder, family, moveDeptOps, nameKey, newListOps } from "../family.mjs";
+import { allLists, artOf, deptOrder, family, moveDeptOps, nameKey, newListOps } from "../family.mjs";
 import { OTHER_DEPT } from "../departments.mjs";
-import { ask, backBar, change, drawing, el, goBack, icon, render, replaceScreen } from "../ui.mjs";
+import { backBar, change, drawing, el, goBack, icon, render, replaceScreen } from "../ui.mjs";
 import { familyNotice, gripBtn } from "./lists.mjs";
-import { goneHtml, listHere } from "./list.mjs";
+import { deleteList, goneHtml, listHere } from "./list.mjs";
 
 var draft = null; /* what is typed, until it is saved */
 function isNew() { return view.arg === "new"; }
@@ -63,12 +63,7 @@ export var editActions = {
     if (l.name !== name && !change("", [{ col: "lists", id: id, patch: patch }])) return;
     leaveEdit();
   },
-  "edit-delete": function () {
-    var l = listHere(), id = view.arg;
-    ask("למחוק את הרשימה " + l.name + "? היא תימחק אצל כל המשפחה, יחד עם המוצרים שבה.", "מחיקה", true).then(function (yes) {
-      if (yes && change("הרשימה נמחקה: " + l.name, deleteListOps(family.data, id))) { draft = null; replaceScreen("stores"); }
-    });
-  }
+  "edit-delete": function () { deleteList(function () { draft = null; replaceScreen("stores"); }); }
 };
 export function wireEdit() {
   document.addEventListener("input", function (ev) { if (ev.target.id === "lName" && draft) { draft.name = ev.target.value; draft.err = ""; } });

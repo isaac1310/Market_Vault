@@ -4,7 +4,7 @@
 import { BASES, UNITS, basisOf } from "../units.mjs";
 import { ageLabel, esc, moneyU, todayISO, trimNum, uid } from "../format.mjs";
 import { currentShop } from "../store.mjs";
-import { applyPerKilo, categoriesBySize, findProduct, perKiloEntries } from "../catalog.mjs";
+import { applyPerKilo, deptOfProduct, deptsBySize, findProduct, perKiloEntries } from "../catalog.mjs";
 import { adoptBasis, checkPrice, usualPack } from "../pricing.mjs";
 import { OFFER_NAMES, basisForDim, blankOffer, calcVerdict, clearCompare, compare, matchingEntry, offerLabel, readOffer, saveCompare, setOfferUnit, startOffer, untouched } from "../compare.mjs";
 import { commit, el, icon, openSheet, render, shopChip, titleBar } from "../ui.mjs";
@@ -13,7 +13,7 @@ import { openProductSheet } from "./products.mjs";
 
 var active = "c0price"; /* the field the number pad types into */
 var replace = true;     /* the next digit starts the number over */
-var category = "";      /* narrows the product buttons; stays on between checks at one counter */
+var dept = "";          /* narrows the product buttons; stays on between checks at one counter */
 var moreOpen = {};      /* packs showing brand and sale */
 
 function product() { return compare.productId ? findProduct(compare.productId) : null; }
@@ -36,7 +36,7 @@ export function drawCheck() {
   var v = calcVerdict(), p = product(), many = compare.count > 1, html = "";
   html += '<div class="check' + (many ? " many" : "") + '"><div id="answer" aria-live="polite" style="display:contents">' + answerHtml(v) + "</div>";
   html += '<button type="button" class="btn what" id="what" data-act="check-product"><span>' + (p ? esc(p.name) : "מה בודקים?") + "</span><small>" + (p ? "החלפה" : "בחירת מוצר") + "</small></button>";
-  if (!p && !many) html += quickHtml();
+  if (!p && !many) html += '<div id="quick" style="display:contents">' + quickHtml() + "</div>";
   html += '<div class="packs' + (many ? " packs--many" : "") + '">';
   for (var i = 0; i < compare.count; i++) html += packHtml(i, v, many);
   html += '</div><div class="check__links">' + (compare.count < 3 ? '<button type="button" class="btn btn--text" id="addPack" data-act="check-add">השוואה לאריזה נוספת</button>' : "<span></span>") +
@@ -45,17 +45,24 @@ export function drawCheck() {
   return html + keypadHtml(v) + "</div>";
 }
 
-/* three categories, then the products: all of the chosen one, or the likeliest */
+/* three departments, then the products: all of the chosen one, or the likeliest */
 function quickHtml() {
-  var cats = categoriesBySize(), top = cats.slice(0, 3), list = likelyProducts();
-  if (cats.indexOf(category) < 0) category = ""; /* renamed, deleted or emptied meanwhile */
-  function chip(c) { return '<button type="button" class="chip" data-act="check-cat" data-v="' + esc(c) + '" aria-pressed="' + (c === category) + '">' + esc(c) + "</button>"; }
-  var more = category && top.indexOf(category) < 0 ? chip(category) : cats.length > 3 ? '<button type="button" class="chip" data-act="check-cats" aria-haspopup="dialog" aria-label="עוד קטגוריות">עוד</button>' : "";
-  list = category ? list.filter(function (x) { return x.category === category; }) : list.slice(0, 8);
-  return (cats.length > 1 ? '<div class="chips cats" role="group" aria-label="קטגוריות">' + top.map(chip).join("") + more + "</div>" : "") +
-    '<div class="chips" role="group" aria-label="' + (category ? "מוצרים בקטגוריה " + esc(category) : "מוצרים נפוצים") + '">' + list.map(function (x) {
+  var all = deptsBySize(), top = all.slice(0, 3), list = likelyProducts();
+  if (all.indexOf(dept) < 0) dept = ""; /* renamed, deleted or emptied meanwhile */
+  function chip(c) { return '<button type="button" class="chip" data-act="check-cat" data-v="' + esc(c) + '" aria-pressed="' + (c === dept) + '">' + esc(c) + "</button>"; }
+  var more = dept && top.indexOf(dept) < 0 ? chip(dept) : all.length > 3 ? '<button type="button" class="chip" data-act="check-cats" aria-haspopup="dialog" aria-label="עוד מחלקות">עוד</button>' : "";
+  list = dept ? list.filter(function (x) { return deptOfProduct(x) === dept; }) : list.slice(0, 8);
+  return (all.length > 1 ? '<div class="chips cats" role="group" aria-label="מחלקות">' + top.map(chip).join("") + more + "</div>" : "") +
+    '<div class="chips" role="group" aria-label="' + (dept ? "מוצרים במחלקה " + esc(dept) : "מוצרים נפוצים") + '">' + list.map(function (x) {
       return '<button type="button" class="chip" data-act="check-quick" data-p="' + esc(x.id) + '">' + esc(x.name) + "</button>";
     }).join("") + "</div>";
+}
+/* the family's departments arrive a moment after the screen; the rest of it stays put */
+export function redrawQuick() {
+  var focused = document.activeElement, act = focused && el("quick") && el("quick").contains(focused) && focused.dataset;
+  if (!el("quick")) return;
+  el("quick").innerHTML = quickHtml();
+  if (act) Array.prototype.some.call(el("quick").querySelectorAll("button"), function (b) { if (b.dataset.act === act.act && b.dataset.v === act.v && b.dataset.p === act.p) { b.focus({ preventScroll: true }); return true; } });
 }
 
 function answerHtml(v) {
@@ -187,16 +194,16 @@ function savePrice() {
 export var checkActions = {
   "check-product": function () { pickProduct(setProduct); },
   "check-quick": function (d) { setProduct(findProduct(d.p)); },
-  "check-cat": function (d) { category = category === d.v ? "" : d.v; render(); },
+  "check-cat": function (d) { dept = dept === d.v ? "" : d.v; render(); },
   "check-cats": function () {
-    openSheet("קטגוריות", categoriesBySize().slice(3).map(function (c) { return { label: c, run: function () { category = c; render(); } }; }));
+    openSheet("מחלקות", deptsBySize().slice(3).map(function (c) { return { label: c, run: function () { dept = c; render(); } }; }));
   },
   "check-add": function () { compare.offers[compare.count] = blankOffer(compare.offers[0].unit); compare.count++; saveCompare(); render(); focusField(compare.offers[0].price ? "c" + (compare.count - 1) + "price" : "c0price"); },
   "check-remove": function (d) {
     compare.offers.splice(Number(d.i), 1); compare.offers.push(blankOffer(compare.offers[0].unit));
     compare.count--; moreOpen = {}; saveCompare(); render(); focusField("c0price");
   },
-  "check-clear": function () { clearCompare(); moreOpen = {}; category = ""; render(); focusField("c0price"); },
+  "check-clear": function () { clearCompare(); moreOpen = {}; dept = ""; render(); focusField("c0price"); },
   "check-more": function (d) { moreOpen[d.i] = !(moreOpen[d.i] || compare.offers[d.i].isSale) || compare.offers[d.i].isSale; render(); },
   "check-history": function () { openProductSheet(product()); },
   "check-kilo": function () { var p = product(), list = kiloHere(p); commit("המחירים סומנו לקילו", function () { applyPerKilo(list); }); },

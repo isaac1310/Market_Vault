@@ -1,41 +1,59 @@
-/* Questions about the catalogue: which products, categories and shops exist. */
+/* Questions about the catalogue: which products, departments and shops exist. */
 import { basisOf, cur, entryStatus, isMeasured } from "./units.mjs";
 import { store } from "./store.mjs";
+import { EXTRA_DEPTS, OTHER_DEPT } from "./departments.mjs";
+import { allLists, copiesOf, deptNames, deptOf, family, itemsIn, knownDept, nameKey, noteOf, notesOf } from "./family.mjs";
 
 /* what the user is looking at — never saved */
-export var view = { screen: "stores", arg: "", address: "", filter: { q: "", cat: "", store: "" } };
+export var view = { screen: "stores", arg: "", address: "", filter: { q: "", dept: "", store: "" } };
 
 export function storeKey(name) { return String(name || "").trim(); }
 
 export function findProduct(id) { return store.state.products.filter(function (p) { return p.id === id; })[0]; }
 
-/* union of categories in use and user-created ones that have no products yet */
-export function categories() {
-  var set = {};
-  store.state.products.forEach(function (p) { if (p.category) set[p.category] = 1; });
-  (store.state.categories || []).forEach(function (c) { if (c) set[c] = 1; });
-  return Object.keys(set).sort();
+/* ---------- departments ----------
+   One for each product, everywhere. The family's lists decide; for a product
+   they do not know it comes from the category saved with its price, which is
+   never rewritten by itself, so older versions and backups keep reading it. */
+export function deptOfProduct(p) {
+  var copy = copiesOf(family.data, p.name)[0], saved = p.category;
+  if (copy) return knownDept(family.data, copy.cat);
+  if (saved === OTHER_DEPT) return saved;
+  if (family.status !== "ready" && EXTRA_DEPTS.some(function (x) { return x.name === saved; })) return saved; /* signed out */
+  return deptOf(family.data, p.name, saved);
 }
-export function categoryCounts() {
-  var map = {};
-  categories().forEach(function (c) { map[c] = 0; });
-  store.state.products.forEach(function (p) { if (p.category) map[p.category] = (map[p.category] || 0) + 1; });
-  return map;
+/* departments that hold products with prices, fullest first */
+export function deptsBySize() {
+  var n = {};
+  store.state.products.forEach(function (p) { var d = deptOfProduct(p); n[d] = (n[d] || 0) + 1; });
+  return deptNames(family.data).concat(Object.keys(n)).filter(function (d, i, all) { return n[d] && all.indexOf(d) === i; }).sort(function (a, b) { return n[b] - n[a]; });
 }
-/* categories that hold products, fullest first */
-export function categoriesBySize() {
-  var n = categoryCounts();
-  return categories().filter(function (c) { return n[c]; }).sort(function (a, b) { return n[b] - n[a]; });
+/* Every product once: the ones with prices on this phone (`p`), and the ones the
+   family's lists know (`item`). Only the same name makes the two one line; near
+   ones stay apart, because a wrong guess would mix up prices. */
+export function catalogue() {
+  var data = family.data, notes = notesOf(data), seen = {}, out = [];
+  function add(name, p, item, dept) {
+    var row = { name: name, p: p, item: item, dept: dept, note: item ? noteOf(data, item.id, notes) : "", thumb: item ? item.thumb : "" };
+    seen[nameKey(name)] = row; out.push(row);
+  }
+  store.state.products.forEach(function (p) { add(p.name, p, copiesOf(data, p.name)[0], deptOfProduct(p)); });
+  allLists(data).forEach(function (l) { itemsIn(data, l.id).forEach(function (x) {
+    var row = seen[nameKey(x.name)];
+    if (!row) add(x.name, null, x, knownDept(data, x.cat)); else if (!row.thumb) row.thumb = x.thumb;
+  }); });
+  return out.sort(function (a, b) { return a.name.localeCompare(b.name, "he"); });
 }
+
 /* One product per name, app-wide. Two rows called "חזה עוף" are not just
    confusing: mergeInto keys on the name, so an import would silently fold them
    into one and lose prices. exceptId lets a product keep its own name on edit. */
-/* Editing a product's category while a category view.filter is active used to make
-   the card vanish with no explanation — the save had worked, but the product
-   was now filtered out, which reads as "moving categories does nothing". */
+/* Moving a product to another department while the list is narrowed to one used
+   to make it vanish with no explanation — the save had worked, but the product
+   was now filtered out, which reads as "moving it does nothing". */
 export function filterHidesProduct(product) {
   if (!product) return false;
-  if (view.filter.cat && product.category !== view.filter.cat) return true;
+  if (view.filter.dept && deptOfProduct(product) !== view.filter.dept) return true;
   if (view.filter.store && !product.entries.some(function (e) { return storeKey(e.storeName) === view.filter.store; })) return true;
   return false;
 }
@@ -46,9 +64,6 @@ export function productNameTaken(name, exceptId) {
   return store.state.products.some(function (p) {
     return p.id !== exceptId && String(p.name).trim().toLowerCase() === k;
   });
-}
-export function categoryExists(name) {
-  return categories().some(function (c) { return c.toLowerCase() === name.toLowerCase(); });
 }
 export function storeNames() {
   var set = {};

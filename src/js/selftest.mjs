@@ -5,12 +5,12 @@ import { BASES, basisOf, cur, entryStatus, unitPriceIn } from "./units.mjs";
 import { ageLabel, shortDate, todayISO } from "./format.mjs";
 import { SCHEMA_VERSION, mergeInto, migrateV1, normalizeState, validateImport } from "./schema.mjs";
 import { KEY_EXPORTED, backupOverdue, currentShop, lastExportDate, lsSet, save, store } from "./store.mjs";
-import { applyPerKilo, categoriesBySize, filterHidesProduct, perKiloEntries, productNameTaken, storeCounts, storeKey, storeNames, view } from "./catalog.mjs";
+import { applyPerKilo, catalogue, deptOfProduct, deptsBySize, filterHidesProduct, perKiloEntries, productNameTaken, storeCounts, storeKey, storeNames, view } from "./catalog.mjs";
 import { adoptBasis, checkPrice, median, priceVerdict, rankEntries, trendOf, usualPack } from "./pricing.mjs";
 import { basketFor, basketRanking, bestSplit, storeStats } from "./basket.mjs";
 import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit, startOffer } from "./compare.mjs";
-import { parseProductPaste } from "./paste.mjs";
-import { CART_MS, noteOf, removeOps, deptNames, deptsToAdd, knownDept, missingDepts, photosIn, removePhotoOps, setPhotoOps, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, tapOps, viewOf } from "./family.mjs";
+import { parseProductPaste, pastePrompt } from "./paste.mjs";
+import { CART_MS, family, firstName, noteOf, removeOps, deptNames, deptsToAdd, knownDept, missingDepts, photosIn, removePhotoOps, setPhotoOps, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, tapOps, viewOf } from "./family.mjs";
 import { offersDemo } from "./config.mjs";
 import { listsBackup, readListsBackup, restorePlan } from "./backup.mjs";
 import { DEPT_NAMES, deptFor, guessDept, ownDeptFor } from "./departments.mjs";
@@ -196,15 +196,15 @@ export function selfTests() {
     store.state = saved; lsSet(KEY_EXPORTED, savedKey);
     return quiet && asks;
   });
-  t("סינון — מוצר שיצא מהקטגוריה המסוננת מזוהה כמוסתר", function () {
+  t("סינון — מוצר שיצא מהמחלקה המסוננת מזוהה כמוסתר", function () {
     var savedF = view.filter, savedS = store.state;
     store.state = { version: 5, categories: [], stores: [], products: [] };
     var p = { id: "a", name: "כרעיים", category: "בשר", defaultUnit: "kg", notes: "", needed: false, entries: [] };
-    view.filter = { q: "", cat: "עוף", store: "" };
+    view.filter = { q: "", dept: "דגים", store: "" };
     var hidden = filterHidesProduct(p);
-    view.filter = { q: "", cat: "בשר", store: "" };
+    view.filter = { q: "", dept: "בשר ועוף", store: "" };
     var shown = filterHidesProduct(p);
-    view.filter = { q: "", cat: "", store: "" };
+    view.filter = { q: "", dept: "", store: "" };
     var noFilter = filterHidesProduct(p);
     view.filter = savedF; store.state = savedS;
     return hidden === true && shown === false && noFilter === false;
@@ -214,9 +214,9 @@ export function selfTests() {
     store.state = { version: 5, categories: [], stores: [], products: [] };
     var p = { id: "a", name: "x", category: "", defaultUnit: "g", notes: "", needed: false,
               entries: [entryOf("שופרסל", [snap(1, 100, "g", 10)])] };
-    view.filter = { q: "", cat: "", store: "רמי לוי" };
+    view.filter = { q: "", dept: "", store: "רמי לוי" };
     var hidden = filterHidesProduct(p);
-    view.filter = { q: "", cat: "", store: "שופרסל" };
+    view.filter = { q: "", dept: "", store: "שופרסל" };
     var shown = filterHidesProduct(p);
     view.filter = savedF; store.state = savedS;
     return hidden === true && shown === false;
@@ -315,12 +315,46 @@ export function selfTests() {
     var v = withCalc([{ qty: 1, size: 100, unit: "g", price: 8, isSale: true, regular: 12 }, { qty: 1, size: 100, unit: "g", price: 10 }], calcVerdict);
     return v.kind === "ok" && v.best.letter === "A" && v.regularWinner && v.regularWinner.letter === "B";
   });
-  t("קטגוריות בבדיקה — המלאה ראשונה, ריקות לא מוצגות", function () {
-    var saved = store.state;
-    try {
-      store.state = { products: ["דגים", "עוף", "עוף", "", "בשר", "בשר", "בשר"].map(function (c, i) { return { id: "t" + i, name: "t" + i, category: c, entries: [] }; }), categories: ["ריקה"], stores: [] };
-      return categoriesBySize().join() === "בשר,עוף,דגים";
-    } finally { store.state = saved; }
+  t("מחלקות בבדיקה — המלאה ראשונה, ריקות לא מוצגות, ובלי כניסה לחשבון", function () {
+    return withData(emptyFamily(), ["דגים", "עוף", "עוף", "שימורים", "בשר", "בשר", "בשר"].map(function (c, i) { return priceOf("t" + i, c); }), function () {
+      return deptsBySize().join() === "בשר ועוף,דגים,שימורים";
+    });
+  });
+  t("מחלקה אחת — הקטגוריות הישנות של המחירים, בלי לשנות את מה ששמור", function () {
+    var want = { "כרעיים|עוף": "בשר ועוף", "דניס|בשר ודגים": "דגים", "לברק|בשר ודגים": "דגים", "אנטריקוט|בשר ודגים": "בשר ועוף", "חטיף אסאדו|בשר ודגים": "בשר ועוף", "עצמות|בשר ודגים": "בשר ועוף",
+      "כרוב|ירקות ופירות": "ירקות ופירות", "תחתוניות אלוויז|טואלטיקה": "טואלטיקה", "פטריות שמפניון שלמות|שימורים": "שימורים", "משהו|קטגוריה שלי": "אחר", "חלב|": "מוצרי חלב", "סודה|שתייה": "שתייה" };
+    var products = Object.keys(want).map(function (k) { return priceOf(k.split("|")[0], k.split("|")[1]); }), before = JSON.stringify(products);
+    return withData(emptyFamily(), products, function () { return products.every(function (p) { return deptOfProduct(p) === want[p.name + "|" + p.category]; }) && catalogue().length === products.length && JSON.stringify(products) === before; });
+  });
+  t("מחלקה אחת — שם חדש או מחיקה אצל המשפחה מופיעים גם במחירים", function () {
+    var d = familyOf([]), tuna = priceOf("טונה", "שימורים"), tent = priceOf("אוהל", "טיולים"), ok;
+    applyOps(d, addDeptOps(d, "טיולים"));
+    return withData(d, [tuna, tent], function () {
+      ok = deptOfProduct(tent) === "טיולים";
+      applyOps(d, renameDeptOps(d, "שימורים", "קופסאות")); applyOps(d, renameDeptOps(d, "טיולים", "קמפינג"));
+      ok = ok && deptOfProduct(tuna) === "קופסאות" && deptOfProduct(tent) === "קמפינג" && firstName(d, "קופסאות") === "שימורים" && firstName(d, "קמפינג") === "טיולים" && firstName(d, "דגים") === "דגים";
+      applyOps(d, renameDeptOps(d, "קמפינג", "שטח")); ok = ok && deptOfProduct(tent) === "שטח";
+      applyOps(d, deleteDeptOps(d, "שטח")); applyOps(d, deleteDeptOps(d, "קופסאות"));
+      return ok && deptOfProduct(tent) === "אחר" && deptOfProduct(tuna) === "אחר" && tuna.category === "שימורים";
+    });
+  });
+  t("כל המוצרים — כל מוצר פעם אחת, מאוחד רק לפי אותו שם, במחלקה של המשפחה", function () {
+    var d = familyOf(["חלב", "דג לברק קפוא", "במבה"]); applyOps(d, addOps(d, "b", { name: "חלב", note: "3%" }, "me"));
+    applyOps(d, [{ col: "items", id: itemId("a", "במבה"), patch: { cat: "קפואים" } }]);
+    return withData(d, [priceOf("חלב ", ""), priceOf("לברק", "בשר ודגים"), priceOf("במבה", "שימורים")], function () {
+      var rows = catalogue(), of = function (n) { return rows.filter(function (r) { return r.name.trim() === n; }); };
+      return rows.length === 4 && of("חלב").length === 1 && !!of("חלב")[0].p && of("חלב")[0].note === "3%" && !!of("לברק")[0].p && !of("דג לברק קפוא")[0].p && of("במבה")[0].dept === "קפואים";
+    });
+  });
+  t("מחלקה אחת — שינוי ברשימה אחת מגיע לכל הרשימות, והביטול מחזיר", function () {
+    var d = familyOf(["חלב"]); applyOps(d, addOps(d, "b", { name: "חלב" }, "me"));
+    var x = rowOf(d, itemId("a", "חלב")), was = JSON.stringify(d), ops = editOps(d, x, Object.assign({}, x, { cat: "קפואים" })), back = invertOps(d, ops);
+    applyOps(d, ops); var both = d.items[itemId("a", "חלב")].cat === "קפואים" && d.items[itemId("b", "חלב")].cat === "קפואים" && ops.length === 2;
+    applyOps(d, back); return both && JSON.stringify(d) === was;
+  });
+  t("הנחיה לצילום — עם המחלקות של המשפחה, ותשובה עם קטגוריה ישנה מוצאת את שלה", function () {
+    var text = pastePrompt(["דגים", "קופסאות"]), r = parseProductPaste('{"name":"פרגית","category":"עוף"}');
+    return text.indexOf("דגים, קופסאות") > -1 && text.indexOf("קטגוריה") < 0 && withData(emptyFamily(), [], function () { return deptOfProduct(r.data) === "בשר ועוף"; });
   });
   t("חנות נוכחית — מחוץ ל-state, לא מיוצאת", function () {
     return JSON.stringify(store.state).indexOf("priceTracker.shop") === -1 && typeof currentShop() === "string";
@@ -638,7 +672,8 @@ export function selfTests() {
     applyOps(d, [{ col: "items", id: itemId("a", "נרות"), patch: { cat: "חגים" } }]); applyOps(d, moveDeptOps(d, "a", "חגים", DEPT_NAMES[0], false));
     var ops = renameDeptOps(d, "חגים", "חג"), back = invertOps(d, ops), was = JSON.stringify(d);
     applyOps(d, ops); var renamed = viewOf(d, "a", NOW).groups[0].dept === "חג" && ownDepts(d).join() === "חג";
-    applyOps(d, back); var undone = JSON.stringify(d) === was;
+    applyOps(d, back); if (d.family.home.was === null) delete d.family.home.was; /* a field that was not there comes back empty */
+    var undone = JSON.stringify(d) === was;
     applyOps(d, deleteDeptOps(d, "חגים"));
     return renamed && undone && d.items[itemId("a", "נרות")].cat === "ניקיון ובית" && !ownDepts(d).length && deptOrder(d, d.lists.a).indexOf("חגים") < 0;
   });
@@ -731,6 +766,13 @@ function familyOf(names) {
   names.forEach(function (n) { applyOps(d, addOps(d, "a", { name: n }, "me")); });
   return d;
 }
+/* run fn as if this were the family's data and these the saved prices */
+function withData(d, products, fn) {
+  var saved = [family.data, family.status, store.state];
+  family.data = d; family.status = Object.keys(d.lists).length ? "ready" : "signedout"; store.state = { version: SCHEMA_VERSION, categories: [], stores: [], products: products };
+  try { return fn(); } finally { family.data = saved[0]; family.status = saved[1]; store.state = saved[2]; }
+}
+function priceOf(name, category) { return { id: "p_" + name, name: name, category: category, defaultUnit: "g", notes: "", needed: false, entries: [] }; }
 function rowOf(d, id) { return Object.assign({ id: id }, d.items[id]); }
 
 /* run fn against temporary offers without disturbing the user's inputs */

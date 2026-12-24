@@ -1,17 +1,17 @@
-/* The family, bringing lists in, data health, backup, and tidying shops and
-   categories. */
+/* The family, its departments, bringing lists in, data health, backup, and
+   tidying shops. */
 import { APP_NAME, APP_VERSION } from "../version.mjs";
 import { ageLabel, esc, shortDate, todayISO } from "../format.mjs";
 import { SCHEMA_VERSION, mergeInto, normalizeState, validateImport } from "../schema.mjs";
 import { KEY_BACKUP, backupOverdue, currentShop, lastExportDate, lsGet, lsSet, markExported, setCurrentShop, store } from "../store.mjs";
-import { applyPerKilo, categories, categoryCounts, categoryExists, incompleteEntries, perKiloEntries, storeCounts, storeExists, storeKey, storeNames, view } from "../catalog.mjs";
+import { applyPerKilo, incompleteEntries, perKiloEntries, storeCounts, storeExists, storeKey, storeNames, view } from "../catalog.mjs";
 import { artOf, deptNames, family, importOps, members, membersOps, missingDepts, nameOf, readLists } from "../family.mjs";
 import { ask, askChoice, change, closeDialog, commit, drawing, el, icon, openDialog, openSheet, promptText, render, say, setScreen, titleBar, toast } from "../ui.mjs";
 import { OTHER_DEPT } from "../departments.mjs";
 import { listsBackup, readListsBackup, restorePlan } from "../backup.mjs";
 import { familyExtras, pastPurchases } from "../sync.mjs";
 import { TEXT_SIZES, setTextSize, textSize } from "../phone.mjs";
-import { newCategory, newShop } from "../pickers.mjs";
+import { newShop } from "../pickers.mjs";
 import { startFillQueue } from "../forms.mjs";
 
 export function settingsHead() { return titleBar("הגדרות"); }
@@ -77,7 +77,7 @@ export function drawSettings() {
     '<button type="button" class="btn btn--full' + (backupOverdue() ? " btn--primary" : "") + '" data-act="export">שמירת גיבוי לקובץ</button><button type="button" class="btn btn--full" data-act="import">טעינה מקובץ</button>' +
     (lsGet(KEY_BACKUP) ? '<button type="button" class="btn btn--full" data-act="restore">חזרה למצב שלפני הטעינה האחרונה</button>' : "") + "</section>";
   if (family.status === "ready") html += deptsHtml();
-  html += manage("shops", "חנויות", storeNames(), storeCounts(), "מחירים", "shop") + manage("cats", "קטגוריות", categories(), categoryCounts(), "מוצרים", "category");
+  html += manage("shops", "חנויות", storeNames(), storeCounts(), "מחירים", "shop");
   if (family.status === "ready" || family.status === "denied") html += '<button type="button" class="btn btn--full" data-act="family-out">יציאה מהחשבון</button>';
   return html + '<p class="hint">' + (family.kind === "demo" ? "גרסת ניסיון: הרשימות הן נתוני בדיקה ונשמרות רק כאן." : "הרשימות מסתנכרנות בין הטלפונים דרך Google.") + " המחירים נשארים בטלפון הזה.<br><bdi>" + APP_NAME + '</bdi> <span class="num">' + APP_VERSION + "</span>, מבנה נתונים " + SCHEMA_VERSION + "</p>";
 }
@@ -87,7 +87,7 @@ function manage(id, title, names, counts, noun, kind) {
   }).join("") + '</div><button type="button" class="btn btn--full" data-act="' + kind + '-add">הוספה</button></details>';
 }
 
-/* ---------- shops and categories: rename, merge, delete ---------- */
+/* ---------- shops: rename, merge, delete ---------- */
 function moveShop(from, to) {
   store.state.products.forEach(function (p) { p.entries.forEach(function (e) { if (storeKey(e.storeName) === from) e.storeName = to; }); });
   store.state.stores = store.state.stores.filter(function (s) { return s !== from; });
@@ -95,13 +95,6 @@ function moveShop(from, to) {
   store.state.stores.sort();
   if (view.filter.store === from) view.filter.store = to;
   if (currentShop() === from) setCurrentShop(to);
-}
-function moveCategory(from, to) {
-  store.state.products.forEach(function (p) { if (p.category === from) p.category = to; });
-  store.state.categories = store.state.categories.filter(function (c) { return c !== from; });
-  if (to && !categoryExists(to)) store.state.categories.push(to);
-  store.state.categories.sort();
-  if (view.filter.cat === from) view.filter.cat = to;
 }
 function editName(name, k) {
   var others = k.names().filter(function (n) { return n !== name; }), items = [
@@ -126,9 +119,6 @@ var SHOPS = { names: storeNames, counts: storeCounts, exists: storeExists, move:
     if (view.filter.store === n) view.filter.store = "";
     if (currentShop() === n) setCurrentShop("");
   } };
-var CATS = { names: categories, counts: categoryCounts, exists: categoryExists, move: moveCategory,
-  warning: function (n, c) { return "למחוק את הקטגוריה " + n + "?" + (c ? " המוצרים שבה (" + c + ") יישארו, ללא קטגוריה." : ""); },
-  remove: function (n) { moveCategory(n, ""); } };
 
 /* ---------- backup ---------- */
 function saveFile(content) {
@@ -212,9 +202,8 @@ export var settingsActions = {
   "import": function () { el("importFile").click(); },
   restore: restore,
   "note-close": function () { store.note = ""; render(); },
-  "shop-add": newShop, "category-add": newCategory,
-  "shop-edit": function (d) { editName(d.n, SHOPS); },
-  "category-edit": function (d) { editName(d.n, CATS); }
+  "shop-add": newShop,
+  "shop-edit": function (d) { editName(d.n, SHOPS); }
 };
 export function wireSettings() {
   el("listsText").addEventListener("input", previewLists);

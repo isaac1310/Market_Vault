@@ -1,10 +1,12 @@
 /* Add from a photo: the prompt for Claude, and a tolerant reader for its answer. */
 import { UNITS } from "./units.mjs";
 
-export var PASTE_PROMPT =
-  "קרא את המוצר בתמונה והחזר JSON בלבד, בלי טקסט נוסף, במבנה הזה:\n" +
-  '{"name":"שם המוצר","category":"קטגוריה","qty":1,"size":98,"unit":"g","note":"מותג/פרטים"}\n' +
+export function pastePrompt(depts) {
+  return "קרא את המוצר בתמונה והחזר JSON בלבד, בלי טקסט נוסף, במבנה הזה:\n" +
+  '{"name":"שם המוצר","category":"מחלקה","qty":1,"size":98,"unit":"g","note":"מותג/פרטים"}\n' +
+  "category חייב להיות אחת מהמחלקות: " + depts.join(", ") + ".\n" +
   'unit חייב להיות אחד מ: g, kg, ml, l, unit. qty = מספר האריזות במארז, size = הגודל של אריזה אחת. אל תנחש מחיר.';
+}
 
 /* Accepts the JSON Claude returns, tolerating stray prose or code fences. */
 export function parseProductPaste(text) {

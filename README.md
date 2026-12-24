@@ -24,7 +24,7 @@ inside a page. Both stand still when the phone has animations turned off.
 - The shop is remembered until you change it.
 - Likely products for that shop are one tap away; choosing one fills in the pack
   it usually comes in, so normally only the price is typed.
-- The three categories with the most products sit above them. Tapping one shows
+- The three departments with the most products sit above them. Tapping one shows
   only its products; "עוד" opens the rest.
 - A pack starts as one kilo (1 × 1 ק״ג) with the price empty. A product with a
   recorded pack uses that one; one counted in units or ml starts with no size.
@@ -47,7 +47,8 @@ History, the family's lists and data tidying live on the other tabs.
   shops by date and puts back a product or a whole shop. Nothing is ever "finished".
 - The search on top of a list finds any product the family knows, by any words of
   its name or by its note, and one tap adds it; Enter adds what was typed.
-- A new list is one tap on a shop, or a name for anything else. Notes belong to
+- A new list is one tap on a shop, or a name for anything else. The bin beside
+  "עריכה" deletes a list for everyone: it asks first, and undo brings it all back. Notes belong to
   the product, so every list shows the same one.
 - Adding stays on the add screen: tap or type one product after another, and go
   back when done.
@@ -61,12 +62,29 @@ History, the family's lists and data tidying live on the other tabs.
   when someone opens it.
 - Lists with nothing to buy stand last. The screen stays on while a list is open.
 - Swipe a product either way to remove it, tap its quantity to edit it or change
-  its department. Dragging moves whole departments (and whole lists), never
+  its department, which then changes in every list that has it. Dragging moves whole departments (and whole lists), never
   single products: they fold to their names while one is held.
 - Undo writes the opposite of its own change only, so it never overwrites what
   someone else did in the meantime. An item's id is made from its name, so two
   phones adding the same product at once add it once.
 - No connection: the list can be read, and changes are refused with a message.
+
+### All products — כל המוצרים
+
+- Every product the lists know and every product with a price on this phone, each
+  once, by department. Only the same name makes the two one line.
+- A product without a price opens the price form in one tap. It joins the phone's
+  prices when that first price is saved, not before.
+- A new name or department there reaches the lists too, with one undo for both.
+
+### Departments and prices
+
+There is one kind of grouping, מחלקה. Prices still carry the `category` they were
+saved with, and an update never rewrites it: `deptOfProduct` (in `catalog.mjs`)
+works out the department each time it is shown, first from the family's lists,
+then from the saved category and the name. So older versions, old backups and
+phones that are not signed in all keep working. A renamed department is saved
+with prices under its first name, which `was` turns into today's name.
 
 ### Firebase
 
@@ -77,7 +95,7 @@ Authentication → Settings → Authorized domains.
 
 Everything sits under one document, `families/home` (`emails`, `names`, `depts`,
 the departments the family added, `gone`, the built-in ones it took out, and
-`was`, the first names of renamed ones), in
+`was`, the first name of each renamed one), in
 `lists`, `items`, `purchases` and `photos`. `purchases` is written on every tick, one a day
 for each product, and read only when someone opens קניות קודמות (three months
 back), so it costs nothing day to day.
@@ -146,7 +164,7 @@ Both are shown at the bottom of הגדרות.
 
 | Key | Contents |
 |---|---|
-| `priceTracker.v2` | Products, prices, categories, shops (schema 6 — a sale snapshot may carry `regularPrice`) |
+| `priceTracker.v2` | Products, prices, shops, and the category saved with each product (schema 6 — a sale snapshot may carry `regularPrice`) |
 | `priceTracker.shop` | The shop you are standing in — remembered until you change it |
 | `priceTracker.lastExport` | Date of the last saved backup |
 | `priceTracker.calc` | The unfinished check: packs and product |

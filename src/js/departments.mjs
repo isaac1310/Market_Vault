@@ -106,13 +106,16 @@ export function guessDept(name) {
 export function ownDeptFor(own, name, was) {
   var words = plainLetters(String(name || "").trim()), found = OTHER_DEPT, best = 0;
   EXTRA_DEPTS.forEach(function (x) {
-    var dept = own.filter(function (d) { return extraOf(was && was[d] || d) === x; })[0];
+    var dept = own.filter(function (d) { return extraOf(was && isKnownDept(was[d]) ? was[d] : d) === x; })[0];
     if (dept) plainLetters(x.stems).split(",").forEach(function (stem) {
       if (stem.length > best && words.indexOf(stem) === 0) { best = stem.length; found = dept; }
     });
   });
   return found;
 }
-/* the product's own price category when it is a department, else a guess from its name */
+/* the category saved with a price, when it is a department, else a guess from the name */
 export function builtIn(category) { return DEPTS[category] ? category : SAME_AS[category] || ""; }
-export function deptFor(name, category) { return builtIn(category) || guessDept(name); }
+export function deptFor(name, category) {
+  if (category === "בשר ודגים") return guessDept(name) === "דגים" ? "דגים" : "בשר ועוף"; /* two departments here */
+  return builtIn(category) || guessDept(name);
+}

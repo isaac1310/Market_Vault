@@ -2,7 +2,7 @@
    list's edit screen, from a product's sheet and from the settings. */
 import { addDeptOps, deleteDeptOps, deptNames, deptsToAdd, family, nameKey, renameDeptOps } from "../family.mjs";
 import { ask, change, el, openSheet, promptText, render } from "../ui.mjs";
-import { NEW_DEPT, fillDepts } from "./list.mjs";
+import { NEW_DEPT, fillDepts } from "../pickers.mjs";
 
 function taken(name) { return deptNames(family.data).some(function (d) { return nameKey(d) === nameKey(name); }); }
 function typeName(title, was) {
@@ -24,11 +24,12 @@ export var deptActions = {
   }
 };
 export function wireDepts() {
-  var before = "";
-  el("iCat").addEventListener("focus", function () { before = this.value; });
-  el("iCat").addEventListener("change", function () {
-    if (this.value !== NEW_DEPT) { before = this.value; return; }
-    fillDepts(before);
-    typeName("מחלקה חדשה", "").then(function (v) { fillDepts(add(v) ? v : before); });
+  ["iCat", "pCat"].forEach(function (id) {
+    el(id).addEventListener("change", function () {
+      var before = this.dataset.was;
+      if (this.value !== NEW_DEPT) { this.dataset.was = this.value; return; }
+      fillDepts(id, before);
+      typeName("מחלקה חדשה", "").then(function (v) { fillDepts(id, add(v) ? v : before); });
+    });
   });
 }

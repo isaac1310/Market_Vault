@@ -2,14 +2,15 @@
    second one in the cart sheet takes it out; there is no shopping mode and
    nothing to finish. */
 import { esc } from "../format.mjs";
-import { LIST_UNITS, amountText, artOf, deptNames, editOps, family, itemId, knownDept, nameOf, noteOf, notesOf, removeOps, stepQty, tapOps, viewOf } from "../family.mjs";
-import { view } from "../catalog.mjs";
-import { backBar, change, closeDialog, drawing, el, goBack, icon, openDialog, render, thumbImg, toast } from "../ui.mjs";
+import { LIST_UNITS, amountText, artOf, copiesOf, deleteListOps, editOps, family, itemId, itemsIn, nameKey, nameOf, noteOf, notesOf, removeOps, stepQty, tapOps, viewOf } from "../family.mjs";
+import { productNameTaken, view } from "../catalog.mjs";
+import { store } from "../store.mjs";
+import { NEW_DEPT, fillDepts } from "../pickers.mjs";
+import { ask, backBar, change, closeDialog, commitShared, drawing, el, goBack, icon, openDialog, render, thumbImg, toast } from "../ui.mjs";
 import { bagArt } from "../bag.mjs";
 import { drawPhotoField, openPhotoField } from "./photos.mjs";
 import { familyGate, familyNotice, gripBtn } from "./lists.mjs";
 
-export var NEW_DEPT = "+";
 var PAST_SHOWN = 12, allPast = "";
 /* the list on screen, or null when it is gone or has not arrived */
 export function listHere() { return family.status === "ready" && family.data.lists[view.arg] || null; }
@@ -22,7 +23,7 @@ export function listHead() {
   if (!l) return backBar("רשימה", "", "list-back");
   var v = viewOf(family.data, view.arg, Date.now()), left = v.need.length;
   return backBar(esc(l.name), "", "list-back",
-      '<button type="button" class="icon-btn" data-screen="compare" aria-label="בדיקת מחיר">' + icon("compare") + '</button><button type="button" class="btn btn--head" data-screen="edit/' + view.arg + '">עריכה</button>') +
+      '<button type="button" class="icon-btn" data-screen="compare" aria-label="בדיקת מחיר">' + icon("compare") + '</button><button type="button" class="icon-btn" id="listDelete" data-act="list-delete" aria-label="מחיקת הרשימה"' + (family.online ? "" : " disabled") + ">" + icon("bin") + '</button><button type="button" class="btn btn--head" data-screen="edit/' + view.arg + '">עריכה</button>') +
     (v.cart.length ? '<div class="progress"><div><b class="num">' + v.cart.length + " מתוך " + v.total + " בעגלה, " + v.pct + "%</b><span>" + (!left ? "הכול בעגלה" : left === 1 ? "נשאר מוצר אחד" : "נשארו " + left + " מוצרים") +
       '</span></div><div class="progress__track" role="progressbar" aria-label="התקדמות הקנייה" aria-valuenow="' + v.pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + v.pct + '%"></i></div></div>' : "");
 }
@@ -63,6 +64,13 @@ export function listFoot() {
 }
 
 /* ---------- actions ---------- */
+/* for the whole family, so it asks first, and undo brings back the list with all in it */
+export function deleteList(leave) {
+  var l = listHere(), id = view.arg, n = itemsIn(family.data, id).length;
+  ask("למחוק את הרשימה " + l.name + "? היא תימחק אצל כל המשפחה" + (n === 0 ? "." : n === 1 ? ", יחד עם המוצר שבה." : ", יחד עם " + n + " המוצרים שבה, כולל מה שקניתם בעבר."), "מחיקה", true).then(function (yes) {
+    if (yes && change("הרשימה נמחקה: " + l.name, deleteListOps(family.data, id))) leave();
+  });
+}
 export function itemById(id) { return family.data.items[id] ? Object.assign({ id: id }, family.data.items[id]) : null; }
 export function removeItem(id) { var x = itemById(id); if (x) change("נמחק: " + x.name, removeOps(x)); }
 /* ---------- in the cart ----------
@@ -83,14 +91,10 @@ export function openItem(x) {
   el("iTitle").textContent = x.name;
   el("iName").value = x.name; el("iNote").value = noteOf(family.data, x.id);
   el("iUnit").innerHTML = LIST_UNITS.map(function (u) { return "<option>" + u + "</option>"; }).join(""); el("iUnit").value = x.unit;
-  fillDepts(x.cat);
+  fillDepts("iCat", x.cat);
   drawQty();
   openPhotoField(x.id);
   openDialog(el("itemDlg"), saveItem); /* closing keeps what was changed: there is nothing to confirm */
-}
-export function fillDepts(chosen) {
-  el("iCat").innerHTML = deptNames(family.data).map(function (d) { return "<option>" + esc(d) + "</option>"; }).join("") + '<option value="' + NEW_DEPT + '">מחלקה חדשה…</option>';
-  el("iCat").value = knownDept(family.data, chosen);
 }
 function drawQty() { el("iQty").textContent = Math.round(shown.qty * 100) / 100; }
 function saveItem() {
@@ -98,12 +102,15 @@ function saveItem() {
   if (!x) return;
   var next = { name: name, qty: shown.qty, unit: el("iUnit").value, note: el("iNote").value.trim(), cat: el("iCat").value === NEW_DEPT ? x.cat : el("iCat").value }, id = itemId(x.list, name);
   if (id !== x.id && family.data.items[id]) { next.name = x.name; toast(name + " כבר ברשימה, ולכן השם לא שונה."); change("", editOps(family.data, x, next)); return; }
-  change("", editOps(family.data, x, next));
+  /* its saved prices follow a new name, unless another list still uses the old one */
+  var p = id !== x.id && copiesOf(family.data, x.name).length < 2 && !productNameTaken(name) && store.state.products.filter(function (y) { return nameKey(y.name) === nameKey(x.name); })[0];
+  if (p) commitShared("", function () { p.name = name; }, editOps(family.data, x, next)); else change("", editOps(family.data, x, next));
 }
 export var listActions = {
   "cart-open": function () { drawCart(); openDialog(el("cartDlg")); },
   "cart-back": function (d) { var x = itemById(d.i); if (x && x.boughtAt) change("", tapOps(x, family.me, Date.now())); },
   "list-back": function () { goBack("stores"); },
+  "list-delete": function () { deleteList(function () { goBack("stores"); }); },
   "item-tap": function (d) {
     var x = itemById(d.i);
     if (x) change((x.boughtAt ? "חזר לרשימה: " : "בעגלה: ") + x.name, tapOps(x, family.me, Date.now()));

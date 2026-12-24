@@ -56,14 +56,26 @@ export function knownDept(data, cat) {
   if (ownDepts(data).indexOf(cat) > -1) return cat;
   return DEPTS[cat] && nameNow(data, cat) || OTHER_DEPT;
 }
-/* where a product belongs, from its price category and its name */
+/* where a product belongs, from the category saved with its price and its name */
 export function deptOf(data, name, category) {
   if (ownDepts(data).indexOf(category) > -1) return category;
+  var renamed = category && !DEPTS[category] && ownDepts(data).filter(function (d) { return firstNames(data)[d] === category; })[0];
+  if (renamed) return renamed;
   var d = nameNow(data, deptFor(name, category)) || nameNow(data, deptFor(name)) || OTHER_DEPT;
   return d === OTHER_DEPT ? ownDeptFor(ownDepts(data), name, firstNames(data)) : d;
 }
+/* What to save with a price: the first name of a renamed department. Prices stay
+   on each phone, so nobody can rewrite them when the family changes a name. */
+export function firstName(data, dept) {
+  var first = firstNames(data)[dept];
+  return first && deptOf(data, "", first) === dept ? first : dept;
+}
+/* one product on every list that knows it, in the order of the lists */
+export function copiesOf(data, name) {
+  return allLists(data).map(function (l) { return itemId(l.id, name); }).filter(function (id) { return data.items[id]; }).map(function (id) { return Object.assign({ id: id }, data.items[id]); });
+}
 /* a renamed department keeps its drawing */
-export function artOf(name) { return deptArt(firstNames(family.data)[name] || name); }
+export function artOf(name) { var first = firstNames(family.data)[name]; return deptArt(isKnownDept(first) ? first : name); }
 /* the ready-made departments the family does not have: never added, or deleted */
 export function deptsToAdd(data) {
   var have = deptNames(data).map(nameKey), was = firstNames(data), used = ownDepts(data).map(function (d) { return was[d]; });
@@ -155,17 +167,20 @@ export function notesOf(data) {
   return out;
 }
 export function noteOf(data, id, notes) { return (notes || notesOf(data))[productKey(id)] || ""; }
-/* the name is part of the id, so a new name is a new document */
+/* The name is part of the id, so a new name is a new document. The note and the
+   department belong to the product, so every list's copy gets them. */
 export function editOps(data, item, next) {
-  var id = itemId(item.list, next.name), patch = {}, note = noteOf(data, item.id), others = [];
+  var id = itemId(item.list, next.name), patch = {}, shared = {}, note = noteOf(data, item.id);
   ["name", "qty", "unit", "cat"].forEach(function (k) { if (next[k] !== item[k]) patch[k] = next[k]; });
   if (id !== item.id) return [{ col: "items", id: item.id, del: true }, { col: "items", id: id, set: Object.assign({}, data.items[item.id], patch, { note: next.note }) }];
-  if (next.note !== note) {
-    if (next.note !== item.note) patch.note = next.note;
-    others = rowsOf(data.items).filter(function (x) { return x.id !== id && productKey(x.id) === productKey(id) && x.note !== next.note; })
-      .map(function (x) { return { col: "items", id: x.id, patch: { note: next.note } }; });
-  }
-  return (Object.keys(patch).length ? [{ col: "items", id: id, patch: patch }] : []).concat(others);
+  if (next.note !== note) shared.note = next.note;
+  if (next.cat !== item.cat) shared.cat = next.cat;
+  if ("note" in shared && next.note !== item.note) patch.note = next.note;
+  return [{ id: id, patch: patch }].concat(rowsOf(data.items).filter(function (x) { return x.id !== id && productKey(x.id) === productKey(id); }).map(function (x) {
+    var more = {};
+    Object.keys(shared).forEach(function (k) { if (x[k] !== shared[k]) more[k] = shared[k]; });
+    return { id: x.id, patch: more };
+  })).filter(function (o) { return Object.keys(o.patch).length; }).map(function (o) { return { col: "items", id: o.id, patch: o.patch }; });
 }
 
 /* a place between two neighbours; only the moved one is written */
@@ -207,7 +222,7 @@ export function renameDeptOps(data, from, to) {
   var own = ownDepts(data), gone = goneDepts(data), was = Object.assign({}, firstNames(data)), first = was[from] || from, patch = {};
   delete was[from];
   if (gone.indexOf(to) > -1) { patch.gone = without(gone, to); patch.depts = without(own, from); } /* a built-in one gets its first name back */
-  else { patch.depts = own.indexOf(from) < 0 ? own.concat(to) : swap(own); if (first !== to && isKnownDept(first)) was[to] = first; }
+  else { patch.depts = own.indexOf(from) < 0 ? own.concat(to) : swap(own); if (first !== to) was[to] = first; }
   if (own.indexOf(from) < 0) patch.gone = (patch.gone || gone).concat(from);
   if (JSON.stringify(was) !== JSON.stringify(firstNames(data))) patch.was = was;
   return [homeOp(patch)].concat(
