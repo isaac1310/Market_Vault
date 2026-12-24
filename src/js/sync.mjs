@@ -8,7 +8,7 @@ import { lsGet, lsSet } from "./store.mjs";
 
 export var KEY_SIGNED = "familyLists.signedIn"; /* "1" once this phone has signed in, "demo" while it tries the test data */
 export var KEY_DEMO = "familyLists.demo";
-var SLOW_MS = 6000;
+var SLOW_MS = 6000, BATCH_CHARS = 5e6;
 
 var source = null, cloud = null, demo = null, tell = function () {};
 function news(change) { Object.assign(family, change); tell(); }
@@ -43,6 +43,14 @@ var photos = {};
 export function fullPhoto(id) {
   if (photos[id]) return Promise.resolve(photos[id]);
   return source.photo(id).then(function (image) { return image ? photos[id] = image : Promise.reject(new Error("no photo")); });
+}
+/* What the lists hold beyond the live data, for the backup file: every purchase
+   and every full photo. A photo that is gone is left out; no connection fails. */
+export function familyExtras() {
+  var photo = {};
+  return Promise.all([pastPurchases(1)].concat(photosIn(family.data).map(function (id) {
+    return fullPhoto(id).then(function (image) { photo[id] = image; }, function (e) { if (e.message !== "no photo") throw e; });
+  }))).then(function (all) { return { purchases: all[0], photos: photo }; });
 }
 /* After a change that let go of a photo, wait until it can no longer be undone,
    then delete the ones no product holds. */
@@ -161,8 +169,12 @@ function cloudSource(config) {
     },
     photo: function (id) { return fb.getDoc(ref("photos", id)).then(function (s) { return s.exists() && s.data().image; }); },
     send: function (ops) {
-      var parts = [];
-      for (var i = 0; i < ops.length; i += 400) parts.push(ops.slice(i, i + 400)); /* a batch holds 500 */
+      var parts = [], size = 0;
+      ops.forEach(function (o) { /* a batch holds 500 changes and 10 MB: photos fill it first */
+        var chars = o.col === "photos" && o.set ? o.set.image.length : 0;
+        if (!parts.length || size + chars > BATCH_CHARS || parts[parts.length - 1].length === 400) { parts.push([]); size = 0; }
+        parts[parts.length - 1].push(o); size += chars;
+      });
       waiting++;
       var timer = setTimeout(function () { news({ slow: true }); }, SLOW_MS);
       function done() { clearTimeout(timer); waiting--; if (!waiting && family.slow) news({ slow: false }); }

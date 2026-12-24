@@ -43,7 +43,7 @@ export function ownDepts(data) { return data.family.home.depts || []; }
 function goneDepts(data) { return data.family.home.gone || []; }
 function firstNames(data) { return data.family.home.was || {}; }
 /* what a built-in department is called now; "" when it was deleted */
-function nameNow(data, dept) {
+export function nameNow(data, dept) {
   if (goneDepts(data).indexOf(dept) < 0) return dept;
   return ownDepts(data).filter(function (d) { return firstNames(data)[d] === dept; })[0] || "";
 }
@@ -98,8 +98,9 @@ export function stepQty(item, dir) {
 function lastPos(rows) { return rows.reduce(function (m, x) { return Math.max(m, x.pos); }, 0); }
 function dayOf(ms) { var d = new Date(ms); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
 /* one a day for each product: what "קניות קודמות" is made of */
+export function purchaseId(listId, name, at) { return itemId(listId, name) + "~" + dayOf(at); }
 function purchase(item, by, at) {
-  return { col: "purchases", id: item.id + "~" + dayOf(at), set: { list: item.list, name: item.name, cat: item.cat, qty: item.qty, unit: item.unit, by: by, at: at } };
+  return { col: "purchases", id: purchaseId(item.list, item.name, at), set: { list: item.list, name: item.name, cat: item.cat, qty: item.qty, unit: item.unit, by: by, at: at } };
 }
 export function addOps(data, listId, product, me) {
   var id = itemId(listId, product.name), was = data.items[id];

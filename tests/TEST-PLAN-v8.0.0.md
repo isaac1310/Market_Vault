@@ -20,6 +20,7 @@ The logic suite covers the data. These need a person and a phone.
 5j. Rename ירקות ופירות in הגדרות, then undo. Delete חיתולים and add it back.
 5k. Make a list with one tap on a shop, and one with only a name. Edit a product's note in one list: the other shows it.
 5l. The home screen icon becomes the famCart one (Chrome may offer it under the app's menu).
+5m. Save a backup from הגדרות, delete a small list, load the file and choose the lists: it says what returns, and the list is back on both phones.
 6. The phone's back button: from adding to the list, from the list to all lists, and closes an open sheet.
 7. Prices recorded before the update are all still there.
 

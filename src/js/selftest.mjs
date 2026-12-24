@@ -10,8 +10,9 @@ import { adoptBasis, checkPrice, median, priceVerdict, rankEntries, trendOf, usu
 import { basketFor, basketRanking, bestSplit, storeStats } from "./basket.mjs";
 import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit, startOffer } from "./compare.mjs";
 import { parseProductPaste } from "./paste.mjs";
-import { CART_MS, noteOf, deptNames, deptsToAdd, knownDept, missingDepts, photosIn, removePhotoOps, setPhotoOps, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, tapOps, viewOf } from "./family.mjs";
+import { CART_MS, noteOf, removeOps, deptNames, deptsToAdd, knownDept, missingDepts, photosIn, removePhotoOps, setPhotoOps, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, tapOps, viewOf } from "./family.mjs";
 import { offersDemo } from "./config.mjs";
+import { listsBackup, readListsBackup, restorePlan } from "./backup.mjs";
 import { DEPT_NAMES, deptFor, guessDept, ownDeptFor } from "./departments.mjs";
 
 export function snap(qty, size, unit, price, date, isSale) {
@@ -670,6 +671,25 @@ export function selfTests() {
     ok = ok && deptNames(d).indexOf("ירק") < 0 && deptOf(d, "גזר") === "אחר" && deptsToAdd(d)[0] === "ירקות ופירות";
     applyOps(d, addDeptOps(d, "שתייה")); applyOps(d, renameDeptOps(d, "שתייה", "בקבוקים"));
     return ok && deptOf(d, "קולה") === "בקבוקים" && deptsToAdd(d).indexOf("שתייה") < 0;
+  });
+  t("גיבוי — הרשימות חוזרות במלואן למשפחה ריקה, והקובץ עדיין נקרא כקובץ מחירים", function () {
+    var d = familyOf(["מלפפון", "אורז"]), pic = "data:image/webp;base64,AAAA", b = itemId("b", "קולה");
+    applyOps(d, renameDeptOps(d, "ירקות ופירות", "ירק")); applyOps(d, addDeptOps(d, "שתייה")); applyOps(d, addOps(d, "b", { name: "קולה", cat: "שתייה", note: "זירו" }, "me")); applyOps(d, setPhotoOps(rowOf(d, b), "p1", pic, pic));
+    var bought = [{ list: "a", name: "אורז", cat: "אחר", qty: 1, unit: "יח׳", by: "me", at: NOW }];
+    var file = JSON.parse(JSON.stringify(Object.assign({ version: SCHEMA_VERSION, products: [product("חלב", [["רמי לוי", 5]])] }, { familyLists: listsBackup(d, bought, { p1: pic }, NOW) })));
+    var saved = readListsBackup(file), empty = emptyFamily(), plan = restorePlan(empty, saved, []); applyOps(empty, plan.ops);
+    var same = Object.keys(d.items).every(function (id) { var x = d.items[id], y = empty.items[id]; return y && ["name", "cat", "qty", "unit", "note", "boughtAt", "times", "photo", "thumb"].every(function (k) { return y[k] === x[k] || !y[k] && !x[k]; }); });
+    return !validateImport(JSON.stringify(file)).error && !file.familyLists.emails && JSON.stringify(file).indexOf("emails") < 0 && same && plan.items === 3 && plan.lists.length === 2 && deptNames(empty).join() === deptNames(d).join() &&
+      plan.ops.some(function (o) { return o.col === "photos" && o.id === "p1"; }) && plan.ops.some(function (o) { return o.col === "purchases"; }) && restorePlan(empty, saved, bought).ops.length === 0;
+  });
+  t("גיבוי — מחזיר רק מה שחסר: שינויים חדשים נשארים, ורשימה עם אותו שם לא נוצרת פעמיים", function () {
+    var d = familyOf(["חלב", "לחם"]), saved = readListsBackup({ familyLists: JSON.parse(JSON.stringify(listsBackup(d, [], {}, NOW))) });
+    var x = rowOf(d, itemId("a", "חלב")); applyOps(d, editOps(d, x, Object.assign({}, x, { qty: 7, note: "חדש" }))); applyOps(d, removeOps(rowOf(d, itemId("a", "לחם")))); applyOps(d, addOps(d, "a", { name: "גזר" }, "me"));
+    applyOps(d, deleteListOps(d, "b")); applyOps(d, newListOps(d, "z", "פארם", []));
+    var before = JSON.stringify(d), plan = restorePlan(d, saved, []), back = invertOps(d, plan.ops); applyOps(d, plan.ops);
+    var ok = plan.items === 1 && !plan.lists.length && d.items[itemId("a", "חלב")].qty === 7 && d.items[itemId("a", "חלב")].note === "חדש" && !!d.items[itemId("a", "לחם")] && !!d.items[itemId("a", "גזר")] && !d.lists.b;
+    applyOps(d, back);
+    return ok && JSON.stringify(d) === before && readListsBackup({ products: [] }) === null && readListsBackup({ familyLists: { format: 9, lists: {}, items: {} } }) === null;
   });
   t("ייבוא — מחלקות שחסרות נוצרות לבד, וכמות ויחידה נקראות", function () {
     var d = familyOf(["מיץ"]), item = function (n, c, more) { return Object.assign({ name: n, category: c }, more); };

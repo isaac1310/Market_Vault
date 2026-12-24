@@ -6,8 +6,10 @@ import { SCHEMA_VERSION, mergeInto, normalizeState, validateImport } from "../sc
 import { KEY_BACKUP, backupOverdue, currentShop, lastExportDate, lsGet, lsSet, markExported, setCurrentShop, store } from "../store.mjs";
 import { applyPerKilo, categories, categoryCounts, categoryExists, incompleteEntries, perKiloEntries, storeCounts, storeExists, storeKey, storeNames, view } from "../catalog.mjs";
 import { artOf, deptNames, family, importOps, members, membersOps, missingDepts, nameOf, readLists } from "../family.mjs";
-import { ask, askChoice, change, closeDialog, commit, drawing, el, icon, openDialog, openSheet, promptText, render, say, setScreen, titleBar } from "../ui.mjs";
+import { ask, askChoice, change, closeDialog, commit, drawing, el, icon, openDialog, openSheet, promptText, render, say, setScreen, titleBar, toast } from "../ui.mjs";
 import { OTHER_DEPT } from "../departments.mjs";
+import { listsBackup, readListsBackup, restorePlan } from "../backup.mjs";
+import { familyExtras, pastPurchases } from "../sync.mjs";
 import { TEXT_SIZES, setTextSize, textSize } from "../phone.mjs";
 import { newCategory, newShop } from "../pickers.mjs";
 import { startFillQueue } from "../forms.mjs";
@@ -71,7 +73,7 @@ export function drawSettings() {
   if (missing) html += '<section class="card"><div><h2>' + (missing === 1 ? "מחיר אחד לא משתתף בהשוואה" : missing + " מחירים לא משתתפים בהשוואה") + '</h2><p class="hint">חסר להם גודל אריזה, ולכן אי אפשר לדעת מה באמת זול.</p></div>' +
     (kilo ? '<button type="button" class="btn btn--primary btn--full" data-act="per-kilo">' + (kilo === 1 ? "מחיר אחד רשום" : kilo + " מהם רשומים") + " ״לקילו״. להשלים אותם</button>" : "") +
     '<button type="button" class="btn btn--full' + (kilo ? "" : " btn--primary") + '" data-act="fill-queue">השלמה אחד אחד</button></section>';
-  html += '<section class="card"><div><h2>גיבוי המחירים</h2><p class="hint">המחירים נמצאים רק במכשיר הזה. ' + (last ? "הגיבוי האחרון: " + shortDate(last) + ", " + ageLabel(last) + "." : "עוד לא נשמר גיבוי.") + "</p></div>" +
+  html += '<section class="card"><div><h2>גיבוי</h2><p class="hint">המחירים נמצאים רק במכשיר הזה. ' + (family.status === "ready" && family.kind !== "demo" ? "הקובץ שומר גם את הרשימות של המשפחה. " : "") + (last ? "הגיבוי האחרון: " + shortDate(last) + ", " + ageLabel(last) + "." : "עוד לא נשמר גיבוי.") + "</p></div>" +
     '<button type="button" class="btn btn--full' + (backupOverdue() ? " btn--primary" : "") + '" data-act="export">שמירת גיבוי לקובץ</button><button type="button" class="btn btn--full" data-act="import">טעינה מקובץ</button>' +
     (lsGet(KEY_BACKUP) ? '<button type="button" class="btn btn--full" data-act="restore">חזרה למצב שלפני הטעינה האחרונה</button>' : "") + "</section>";
   if (family.status === "ready") html += deptsHtml();
@@ -129,25 +131,62 @@ var CATS = { names: categories, counts: categoryCounts, exists: categoryExists, 
   remove: function (n) { moveCategory(n, ""); } };
 
 /* ---------- backup ---------- */
-function exportFile() {
-  var a = document.createElement("a"), url = URL.createObjectURL(new Blob([JSON.stringify(store.state, null, 2)], { type: "application/json" }));
+function saveFile(content) {
+  var a = document.createElement("a"), url = URL.createObjectURL(new Blob([JSON.stringify(content, null, 2)], { type: "application/json" }));
   a.href = url; a.download = "famcart-" + todayISO() + ".json";
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   markExported(); render();
 }
+var saving = false;
+function exportFile() {
+  if (saving) return;
+  if (family.status !== "ready" || family.kind === "demo") { saveFile(store.state); return; }
+  function pricesOnly() { saveFile(store.state); say("בקובץ נשמרו רק המחירים, כי לא הצלחנו לקרוא את כל הרשימות. כדאי לנסות שוב כשיש אינטרנט."); }
+  if (!family.online) { pricesOnly(); return; }
+  saving = true; toast("מכינים את הגיבוי…", null, 60000);
+  familyExtras().then(function (more) {
+    saveFile(Object.assign({}, store.state, { familyLists: listsBackup(family.data, more.purchases, more.photos, Date.now()) })); toast("הגיבוי נשמר: מחירים ורשימות");
+  }).catch(function () { toast(""); pricesOnly(); }).then(function () { saving = false; });
+}
 function importFile(file) {
   file.text().then(function (text) {
-    var r = validateImport(text);
-    if (r.error) { say("הקובץ לא נטען. " + r.error + " הנתונים הקיימים לא השתנו."); return; }
-    return askChoice("בקובץ יש " + r.data.products.length + " מוצרים. מה לעשות איתם?", [
-      { label: "להוסיף לקיימים", value: "merge", cls: "btn--primary" }, { label: "להחליף את הכל", value: "replace", cls: "btn--danger" }, { label: "ביטול", value: null }
-    ]).then(function (mode) {
-      if (!mode) return;
-      if (!lsSet(KEY_BACKUP, JSON.stringify(store.state))) { say("אין מקום לשמור עותק של המצב הנוכחי, ולכן הקובץ לא נטען."); return; }
-      commit("הקובץ נטען", function () { store.state = mode === "replace" ? r.data : mergeInto(store.state, r.data); });
-    });
+    var r = validateImport(text), lists = null;
+    try { lists = readListsBackup(JSON.parse(text)); } catch (e) { /* validateImport says what is wrong */ }
+    if (r.error && !lists) { say("הקובץ לא נטען. " + r.error + " הנתונים הקיימים לא השתנו."); return; }
+    if (!lists) { importPrices(r); return; }
+    if (r.error) { importLists(lists); return; }
+    askChoice("בקובץ יש מחירים וגם רשימות. מה לטעון ממנו?", [
+      { label: "את המחירים, לטלפון הזה", value: "prices", cls: "btn--primary" }, { label: "את הרשימות, לכל המשפחה", value: "lists" }, { label: "ביטול", value: null }
+    ]).then(function (what) { if (what === "prices") importPrices(r); else if (what === "lists") importLists(lists); });
   }, function () { say("לא הצלחנו לקרוא את הקובץ."); });
+}
+function importPrices(r) {
+  askChoice("בקובץ יש " + r.data.products.length + " מוצרים. מה לעשות איתם?", [
+    { label: "להוסיף לקיימים", value: "merge", cls: "btn--primary" }, { label: "להחליף את הכל", value: "replace", cls: "btn--danger" }, { label: "ביטול", value: null }
+  ]).then(function (mode) {
+    if (!mode) return;
+    if (!lsSet(KEY_BACKUP, JSON.stringify(store.state))) { say("אין מקום לשמור עותק של המצב הנוכחי, ולכן הקובץ לא נטען."); return; }
+    commit("הקובץ נטען", function () { store.state = mode === "replace" ? r.data : mergeInto(store.state, r.data); });
+  });
+}
+/* only what is missing comes back; see backup.mjs */
+function importLists(saved) {
+  if (family.status !== "ready") { say("כדי להחזיר רשימות נכנסים קודם לחשבון, במסך הקניות."); return; }
+  if (!family.online) { say("אין חיבור לאינטרנט, ולכן אי אפשר להחזיר עכשיו רשימות."); return; }
+  pastPurchases(1).then(function (bought) {
+    var plan = restorePlan(family.data, saved, bought), what = [];
+    if (!plan.ops.length) { say("כל מה שבגיבוי כבר נמצא ברשימות."); return; }
+    if (plan.lists.length) what.push((plan.lists.length === 1 ? "הרשימה " : plan.lists.length + " רשימות: ") + plan.lists.join(", "));
+    if (plan.items) what.push(plan.items === 1 ? "מוצר אחד" : plan.items + " מוצרים");
+    if (plan.depts.length) what.push((plan.depts.length === 1 ? "המחלקה " : plan.depts.length + " מחלקות: ") + plan.depts.join(", "));
+    if (!what.length) what.push("קניות קודמות שחסרות");
+    var from = saved.savedAt ? new Date(saved.savedAt) : null;
+    ask((from ? "הגיבוי מ-" + shortDate(from.getFullYear() + "-" + String(from.getMonth() + 1).padStart(2, "0") + "-" + String(from.getDate()).padStart(2, "0")) + ". " : "") + "יחזרו לכל המשפחה: " + what.join("; ") + ". מה שנמחק מאז הגיבוי יחזור, ומה שקיים היום לא ישתנה.", "החזרה").then(function (yes) {
+      /* worked out again: someone may have added things meanwhile */
+      if (yes && change("הרשימות הוחזרו מהגיבוי", restorePlan(family.data, saved, bought).ops)) render();
+    });
+  }, function () { say("לא הצלחנו לקרוא את הרשימות של היום, ולכן שום דבר לא השתנה."); });
 }
 function restore() {
   ask("לחזור למצב שלפני הטעינה האחרונה? השינויים שנעשו מאז יוחלפו.", "חזרה", true).then(function (yes) {

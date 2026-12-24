@@ -102,7 +102,7 @@ since v8; the logic and its checks are kept for a later version.
 | `src/styles/` | `fonts.css`, and `app.css`: one design, light and dark |
 | `src/js/units, format, schema, seed, store` | Units, text, data format and migrations, localStorage |
 | `src/js/catalog, pricing, basket, compare, paste` | The logic. No DOM access |
-| `src/js/family, departments` | The lists: data, changes, undo, search, import, departments. No DOM, no network |
+| `src/js/family, departments, backup` | The lists: data, changes, undo, search, import, departments, and their part of the backup file. No DOM, no network |
 | `src/js/sync, config, demo` | Where the lists come from: Firebase, or test data on the device |
 | `src/js/phone, loader, photo` | Text size and keeping the screen on; the moving cart; shrinking photos |
 | `src/js/ui, gestures, pickers, forms, bag, screens/` | Drawing, dialogs, swipe and drag, and the screens |
@@ -162,3 +162,10 @@ and `priceTracker.crt`; they are now ignored.
 
 Export and import JSON from the הגדרות screen. That export is the only backup —
 the data exists on one device.
+
+
+For someone signed in, the file also holds the family's lists (`familyLists`:
+lists, products, purchases, photos and departments, without who is in the
+family). Loading them brings back only what is missing, for the whole family,
+after showing what that is; nothing that is there now changes. Older price files
+load as before, and older versions read the prices from a new file.
