@@ -12,6 +12,7 @@ The logic suite covers the data. These need a person and a phone.
 5b. Tick three products, open בעגלה, put two back without closing it.
 5c. Beside the search on top of a list open קניות קודמות: put back one product, then a whole shop, then undo.
 5b2. Tick a few and press סיום קנייה: the cart is empty on both phones and the rest is still on the list. Undo, then try החזרת הכול לרשימה in the cart. Tick everything: one big סיום קנייה.
+5b3. Tap the pencil on a product, on the list and under קניתם בעבר: the same window opens, and what you change shows on both phones.
 5d. Add four products in a row, two by tapping and two by typing: the keyboard stays open.
 5e. Leave a list open for a few minutes: the screen stays on. On the lists page it dims as usual.
 5f. Set the text to גדול מאוד and go through a list, adding, and the settings.

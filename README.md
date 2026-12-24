@@ -63,8 +63,8 @@ History, the family's lists and data tidying live on the other tabs.
   shows a tiny one that travels with the product, and the full one is read only
   when someone opens it.
 - Lists with nothing to buy stand last. The screen stays on while a list is open.
-- Swipe a product either way to remove it, tap its quantity to edit it or change
-  its department, which then changes in every list that has it. Dragging moves whole departments (and whole lists), never
+- Swipe a product either way to remove it, tap its pencil (or its quantity) to edit
+  it or change its department, which then changes in every list that has it. Dragging moves whole departments (and whole lists), never
   single products: they fold to their names while one is held.
 - Undo writes the opposite of its own change only, so it never overwrites what
   someone else did in the meantime. An item's id is made from its name, so two

@@ -287,7 +287,9 @@ button.tilerow__main { cursor: pointer; }
 .item__main { flex: 1; min-width: 0; width: 100%; min-height: 58px; padding: 8px 20px; border: 0; background: none; color: inherit; font: inherit; text-align: start; display: flex; align-items: center; gap: 12px; }
 button.item__main { cursor: pointer; }
 .item__main:has(+ .qty) { padding-inline-end: 4px; }
-.qty { margin-inline-end: 12px; }
+.icon-btn.edit-btn { height: 52px; margin-inline-end: 6px; color: var(--accent); }
+.edit-btn svg { width: 20px; height: 20px; }
+@media (max-width: 400px) { .item__slide .item__main { padding-inline-start: 14px; gap: 9px; } .item__slide .qty span { padding: 0 8px; } .icon-btn.edit-btn { margin-inline: -2px 0; } }
 .item__text { flex: 1; min-width: 0; font-size: calc(17px * var(--text)); font-weight: 500; overflow-wrap: anywhere; }
 .item__text small { display: block; color: var(--muted); font-size: calc(14px * var(--text)); font-weight: 400; }
 .item__text small[dir="ltr"] { text-align: right; }
@@ -305,7 +307,6 @@ button.item__main { cursor: pointer; }
 .face--first { background: var(--accent); color: var(--on-accent); }
 .qty { flex: none; min-width: 58px; min-height: 52px; padding: 0 2px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; display: grid; place-items: center; }
 .qty span { min-width: 54px; min-height: 34px; padding: 0 10px; border-radius: 17px; background: var(--bg); display: flex; align-items: center; justify-content: center; gap: 5px; font-size: calc(15px * var(--text)); font-weight: 600; white-space: nowrap; }
-.qty svg { width: 13px; height: 13px; }
 .progress { padding: 0 20px 16px; display: grid; gap: 6px; font-size: calc(15px * var(--text)); }
 .progress__row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .progress__row > div { min-width: 0; }
@@ -441,9 +442,10 @@ dialog::backdrop { background: rgba(8, 14, 11, .5); }
 
 /* ---------- product photos ---------- */
 .thumb { display: block; flex: none; width: 42px; height: 42px; border-radius: 14px; object-fit: cover; background: var(--tile); }
-.photo-btn { flex: none; min-width: 48px; min-height: 52px; padding: 0 3px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.photo-btn { position: relative; flex: none; min-width: 48px; min-height: 52px; padding: 0 3px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.photo-btn .face { position: absolute; inset-inline-start: 0; bottom: 1px; width: 22px; height: 22px; font-size: 12px; border: 2px solid var(--card); box-sizing: content-box; }
 .item__main:has(+ .photo-btn) { padding-inline-end: 4px; }
-.photo-btn:last-child { margin-inline-end: 14px; }
+.item__main:has(+ .edit-btn) { padding-inline-end: 4px; }
 .photo { display: flex; align-items: center; gap: 8px; }
 .photo .btn { flex: 1; min-width: 0; padding: 0 8px; }
 .photo .btn svg { width: 20px; height: 20px; flex: none; }

@@ -36,7 +36,7 @@ export function drawList() {
     return '<section class="card card--list card--dept" data-key="dept|' + esc(g.dept) + '"><div class="dept">' + drawing(artOf(g.dept)) + "<h2>" + esc(g.dept) + "</h2>" + gripBtn("dept_" + g.dept, g.dept) + "</div>" + g.items.map(function (x) { return needRow(x, noteOf(family.data, x.id, notes)); }).join("") + "</section>";
   }).join("");
   if (v.past.length) html += '<section class="card card--list"><div class="dept"><h2>קניתם בעבר</h2><small>לחיצה מחזירה לרשימה</small></div>' + past.map(function (x) {
-    return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', החזרה לרשימה"><span class="dot dot--add">' + icon("plus") + '</span><span class="item__text">' + esc(x.name) + "</span></button>" + photoBtn(x));
+    return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', החזרה לרשימה"><span class="dot dot--add">' + icon("plus") + '</span><span class="item__text">' + esc(x.name) + "</span></button>" + photoBtn(x) + editBtn(x));
   }).join("") + (past.length < v.past.length ? '<button type="button" class="btn btn--text btn--full" data-act="past-all">עוד ' + (v.past.length - past.length) + "</button>" : "") + "</section>";
   if (el("itemDlg").open) drawPhotoField();
   if (el("cartDlg").open) drawCart(); /* someone else may be ticking too */
@@ -47,15 +47,18 @@ export function pastBtn() { return '<button type="button" class="btn btn--past" 
 function slideRow(x, inside) {
   return '<div class="item"><div class="item__bin" aria-hidden="true">' + icon("bin") + '<span>מחיקה</span></div><div class="item__slide" data-swipe="' + esc(x.id) + '">' + inside + "</div></div>";
 }
-function photoBtn(x) {
+function faceOf(email) { return '<span class="face" role="img" aria-label="נוסף על ידי ' + esc(nameOf(email)) + '">' + esc(nameOf(email).charAt(0).toUpperCase()) + "</span>"; }
+function photoBtn(x, face) {
   var pic = thumbImg(x.thumb);
-  return pic ? '<button type="button" class="photo-btn" id="photo_' + esc(x.id) + '" data-act="photo-open" data-i="' + esc(x.id) + '" aria-label="תמונה של ' + esc(x.name) + '">' + pic + "</button>" : "";
+  return pic ? '<button type="button" class="photo-btn" id="photo_' + esc(x.id) + '" data-act="photo-open" data-i="' + esc(x.id) + '" aria-label="תמונה של ' + esc(x.name) + '">' + pic + (face || "") + "</button>" : "";
 }
+function editBtn(x) { return '<button type="button" class="icon-btn edit-btn" id="edit_' + esc(x.id) + '" data-act="item-edit" data-i="' + esc(x.id) + '" aria-label="עריכת ' + esc(x.name) + '">' + icon("pencil") + "</button>"; }
 function needRow(x, note) {
-  var other = x.by !== family.me;
+  /* who added it sits on the photo when there is one, so the name keeps its room */
+  var face = x.by === family.me ? "" : faceOf(x.by), photo = photoBtn(x, face);
   return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', סימון שנקנה"><span class="dot"></span><span class="item__text">' + esc(x.name) + (note ? "<small>" + esc(note) + "</small>" : "") + "</span>" +
-    (other ? '<span class="face" role="img" aria-label="נוסף על ידי ' + esc(nameOf(x.by)) + '">' + esc(nameOf(x.by).charAt(0).toUpperCase()) + "</span>" : "") + "</button>" + photoBtn(x) +
-    '<button type="button" class="qty" id="qty_' + esc(x.id) + '" data-act="item-edit" data-i="' + esc(x.id) + '" aria-label="עריכת ' + esc(x.name) + ", " + esc(amountText(x)) + '"><span class="num">' + esc(amountText(x)) + icon("down") + "</span></button>");
+    (photo ? "" : face) + "</button>" + photo +
+    '<button type="button" class="qty" id="qty_' + esc(x.id) + '" data-act="item-edit" data-i="' + esc(x.id) + '" aria-label="כמות של ' + esc(x.name) + ", " + esc(amountText(x)) + '"><span class="num">' + esc(amountText(x)) + "</span></button>" + editBtn(x));
 }
 export function listFoot() {
   if (!listHere()) return "";
