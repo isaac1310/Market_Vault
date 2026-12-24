@@ -31,6 +31,8 @@ export var EXTRA_DEPTS = [
 ];
 var TAG = "M3 4h8.500l9 9-7.5 7.5-9-9H3zM7.5 8.500h.01";
 function extraOf(name) { return EXTRA_DEPTS.filter(function (x) { return x.like.test(name); })[0]; }
+/* a department the app knows by name: it has a drawing, and products that belong in it */
+export function isKnownDept(name) { return !!(DEPTS[name] || extraOf(name)); }
 export function deptArt(name) { var x = DEPTS[name] ? null : extraOf(name); return DEPTS[name] || (x ? x.art : TAG); }
 
 /* one drawing per kind of list */
@@ -99,11 +101,12 @@ export function guessDept(name) {
   return OTHER_DEPT;
 }
 /* which of the family's own departments takes a product that has no other: the
-   longest stem wins ("סוכריות" is not "סוכר"), and a tie goes to the narrower one */
-export function ownDeptFor(own, name) {
+   longest stem wins ("סוכריות" is not "סוכר"), and a tie goes to the narrower one.
+   `was` holds the first names of the renamed ones */
+export function ownDeptFor(own, name, was) {
   var words = plainLetters(String(name || "").trim()), found = OTHER_DEPT, best = 0;
   EXTRA_DEPTS.forEach(function (x) {
-    var dept = own.filter(function (d) { return extraOf(d) === x; })[0];
+    var dept = own.filter(function (d) { return extraOf(was && was[d] || d) === x; })[0];
     if (dept) plainLetters(x.stems).split(",").forEach(function (stem) {
       if (stem.length > best && words.indexOf(stem) === 0) { best = stem.length; found = dept; }
     });

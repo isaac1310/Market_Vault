@@ -215,6 +215,7 @@ textarea { resize: vertical; }
 }
 button.row { cursor: pointer; }
 .rows > * + * { border-top: 1px solid var(--line); }
+.row__edit { color: var(--accent); font-size: calc(14px * var(--text)); }
 .row__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .row__text small, .row__end small { display: block; color: var(--muted); font-size: calc(13.5px * var(--text)); font-weight: 400; }
 .row__end { text-align: end; font-weight: 600; white-space: nowrap; flex: none; }
@@ -318,12 +319,14 @@ button.item__main { cursor: pointer; }
 .search input { min-height: 54px; border: 2px solid var(--accent); font-size: calc(18px * var(--text)); padding-inline-end: 54px; }
 .search .icon-btn { position: absolute; inset-inline-end: 5px; top: 5px; }
 .label-row { padding: 0 6px 8px; color: var(--head-ink); }
+.on-list .search input { border: 1px solid var(--field-line); min-height: 50px; font-size: calc(17px * var(--text)); }
+.on-list #addResults { display: grid; gap: 14px; }
+.on-list #addResults > * { min-width: 0; }
 #addResults .card { display: flex; flex-direction: column; }
 #addResults .tilerow__main { flex: none; }
 .group { display: grid; gap: 8px; }
 .group .hint { margin-top: -6px; }
 .chips--wrap { flex-wrap: wrap; }
-.chip--more { border-style: dashed; border-color: var(--field-line); color: var(--accent); }
 .stepper { display: flex; align-items: center; gap: 8px; }
 .stepper output { min-width: 50px; text-align: center; font-size: calc(25px * var(--text)); font-weight: 600; }
 .stepper select { flex: 1; }

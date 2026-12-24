@@ -16,6 +16,10 @@ The logic suite covers the data. These need a person and a phone.
 5f. Set the text to גדול מאוד and go through a list, adding, and the settings.
 5g. Add the department שתייה: the drinks move into it, on both phones.
 5h. In a product's sheet take a photo with the camera, then pick one from the gallery. Tap it in the list to see it large, on both phones. Remove it, then undo.
+5i. On a list, search for part of a name and tap a result: it joins the list and the keyboard stays open.
+5j. Rename ירקות ופירות in הגדרות, then undo. Delete חיתולים and add it back.
+5k. Make a list with one tap on a shop, and one with only a name. Edit a product's note in one list: the other shows it.
+5l. The home screen icon becomes the famCart one (Chrome may offer it under the app's menu).
 6. The phone's back button: from adding to the list, from the list to all lists, and closes an open sheet.
 7. Prices recorded before the update are all still there.
 

@@ -1,7 +1,6 @@
-/* The family's own departments: adding, renaming, deleting. Opened from the
+/* The departments, built-in and the family's own: adding, renaming, deleting. Opened from the
    list's edit screen, from a product's sheet and from the settings. */
-import { EXTRA_DEPTS } from "../departments.mjs";
-import { addDeptOps, deleteDeptOps, deptNames, family, nameKey, renameDeptOps } from "../family.mjs";
+import { addDeptOps, deleteDeptOps, deptNames, deptsToAdd, family, nameKey, renameDeptOps } from "../family.mjs";
 import { ask, change, el, openSheet, promptText, render } from "../ui.mjs";
 import { NEW_DEPT, fillDepts } from "./list.mjs";
 
@@ -12,7 +11,7 @@ function typeName(title, was) {
 function add(name) { if (!name || !change("נוספה מחלקה: " + name, addDeptOps(family.data, name))) return false; render(); return true; }
 export var deptActions = {
   "dept-add": function () {
-    var ready = EXTRA_DEPTS.filter(function (x) { return !taken(x.name); }).map(function (x) { return { label: x.name, run: function () { add(x.name); } }; });
+    var ready = deptsToAdd(family.data).map(function (d) { return { label: d, run: function () { add(d); } }; });
     openSheet("מחלקה חדשה", ready.concat({ label: "שם אחר…", run: function () { typeName("מחלקה חדשה", "").then(add); } }));
   },
   "dept-own": function (d) {

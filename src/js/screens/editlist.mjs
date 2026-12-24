@@ -1,10 +1,11 @@
-/* A list's own details: name, shops, and the order its departments stand in,
-   which can also be dragged on the list itself. */
+/* A new list: one tap on a shop makes its list, or a name for any other kind.
+   An existing one: its name, and the order its departments stand in, which can
+   also be dragged on the list itself. */
 import { esc, uid } from "../format.mjs";
 import { storeNames, view } from "../catalog.mjs";
-import { deptArt } from "../departments.mjs";
-import { allLists, deleteListOps, deptOrder, family, moveDeptOps, nameKey, newListOps, ownDepts } from "../family.mjs";
-import { ask, backBar, change, drawing, el, goBack, icon, promptText, render, replaceScreen } from "../ui.mjs";
+import { allLists, artOf, deleteListOps, deptOrder, family, moveDeptOps, nameKey, newListOps } from "../family.mjs";
+import { OTHER_DEPT } from "../departments.mjs";
+import { ask, backBar, change, drawing, el, goBack, icon, render, replaceScreen } from "../ui.mjs";
 import { familyNotice, gripBtn } from "./lists.mjs";
 import { goneHtml, listHere } from "./list.mjs";
 
@@ -14,21 +15,34 @@ function ready() { return family.status === "ready" && (isNew() || !!listHere())
 export function editHead() { return backBar(isNew() ? "רשימה חדשה" : "עריכת הרשימה", "", "edit-back", "", "close", "חזרה בלי לשמור"); }
 export function drawEdit() {
   if (!ready()) return goneHtml();
-  if (!draft || draft.id !== view.arg) draft = isNew() ? { id: "new", name: "", stores: [], err: "" } : { id: view.arg, name: listHere().name, stores: listHere().stores.slice(), err: "" };
-  return familyNotice() + '<div class="field"><label for="lName">שם הרשימה</label><input id="lName" maxlength="40" autocomplete="off" placeholder="למשל: סופר" value="' + esc(draft.name) + '"><p class="err" role="alert">' + esc(draft.err) + "</p></div>" +
-    '<section class="group"><h2>חנויות</h2><div class="chips chips--wrap">' + knownShops().map(function (n) {
-      return '<button type="button" class="chip" data-act="edit-shop" data-n="' + esc(n) + '" aria-pressed="' + (draft.stores.indexOf(n) > -1) + '">' + esc(n) + "</button>";
-    }).join("") + '<button type="button" class="chip chip--more" data-act="edit-shop-new">חנות אחרת</button></div></section>' +
-    (isNew() ? "" : '<section class="group"><h2>סדר המחלקות</h2><p class="hint">גוררים לפי סדר ההליכה בחנות</p><div class="card card--list">' + deptOrder(family.data, listHere()).map(function (d) {
-      return '<div class="tilerow" data-key="dept|' + esc(d) + '">' + (ownDepts(family.data).indexOf(d) < 0 ? '<div class="tilerow__main">' + drawing(deptArt(d)) + "<b>" + esc(d) + "</b></div>" : '<button type="button" class="tilerow__main" data-act="dept-own" data-n="' + esc(d) + '">' + drawing(deptArt(d)) + "<b>" + esc(d) + "</b><small>שינוי</small></button>") + gripBtn("dept_" + d, d) + "</div>";
+  if (!draft || draft.id !== view.arg) draft = { id: view.arg, name: isNew() ? "" : listHere().name, err: "" };
+  return familyNotice() + (isNew() ? newHtml() : nameField("שם הרשימה", "") +
+    '<section class="group"><h2>סדר המחלקות</h2><p class="hint">גוררים לפי סדר ההליכה בחנות</p><div class="card card--list">' + deptOrder(family.data, listHere()).map(function (d) {
+      return '<div class="tilerow" data-key="dept|' + esc(d) + '">' + (d === OTHER_DEPT ? '<div class="tilerow__main">' + drawing(artOf(d)) + "<b>" + esc(d) + "</b></div>" : '<button type="button" class="tilerow__main" data-act="dept-own" data-n="' + esc(d) + '">' + drawing(artOf(d)) + "<b>" + esc(d) + "</b><small>שינוי</small></button>") + gripBtn("dept_" + d, d) + "</div>";
     }).join("") + '</div><button type="button" class="btn btn--dashed" data-act="dept-add">' + icon("plus") + 'מחלקה חדשה</button></section><button type="button" class="btn btn--danger btn--full" data-act="edit-delete">מחיקת הרשימה</button>');
 }
-export function editFoot() { return ready() ? '<button type="button" class="btn btn--primary btn--grow" data-act="edit-save">שמירה</button>' : ""; }
+function nameField(label, hint) {
+  return '<div class="field"><label for="lName">' + label + '</label><input id="lName" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="' + hint + '" value="' + esc(draft.name) + '"><p class="err" role="alert">' + esc(draft.err) + "</p></div>";
+}
+function newHtml() {
+  var shops = shopsWithoutList();
+  return (shops.length ? '<section class="group"><h2>רשימה לחנות</h2><p class="hint">לחיצה על חנות יוצרת לה רשימה</p><div class="chips chips--wrap">' + shops.map(function (n) {
+    return '<button type="button" class="chip" data-act="edit-shop" data-n="' + esc(n) + '">' + esc(n) + "</button>";
+  }).join("") + '</div></section>' : "") + '<section class="group"><h2>' + (shops.length ? "רשימה אחרת" : "רשימה חדשה") + "</h2>" + nameField("שם הרשימה", "למשל: יום הולדת, טיול") +
+    '<button type="button" class="btn btn--primary btn--full" data-act="edit-save">יצירת הרשימה</button></section>';
+}
+export function editFoot() { return ready() && !isNew() ? '<button type="button" class="btn btn--primary btn--grow" data-act="edit-save">שמירה</button>' : ""; }
+function nameTaken(name, but) { return allLists(family.data).some(function (l) { return l.id !== but && nameKey(l.name) === nameKey(name); }); }
 /* this phone's shops, and the ones the family already uses */
-function knownShops() {
+function shopsWithoutList() {
   var out = [];
-  draft.stores.concat(allLists(family.data).reduce(function (a, l) { return a.concat(l.stores); }, []), storeNames()).forEach(function (n) { if (out.indexOf(n) < 0) out.push(n); });
+  allLists(family.data).reduce(function (a, l) { return a.concat(l.stores); }, []).concat(storeNames()).forEach(function (n) { if (out.indexOf(n) < 0 && !nameTaken(n)) out.push(n); });
   return out.sort();
+}
+function create(name, shops) {
+  var id = uid("l");
+  if (!change("", newListOps(family.data, id, name, shops))) return;
+  draft = null; replaceScreen("list/" + id);
 }
 function leaveEdit() { var to = isNew() ? "stores" : "list/" + view.arg; draft = null; goBack(to); }
 export function dropDept(from, to, after) {
@@ -38,23 +52,15 @@ export function dropDept(from, to, after) {
 }
 export var editActions = {
   "edit-back": leaveEdit,
-  "edit-shop": function (d) { var i = draft.stores.indexOf(d.n); if (i < 0) draft.stores.push(d.n); else draft.stores.splice(i, 1); render(); },
-  "edit-shop-new": function () {
-    promptText("חנות אחרת", "שם החנות", "", function () { return null; }).then(function (n) { if (n && draft) { if (draft.stores.indexOf(n) < 0) draft.stores.push(n); render(); } });
-  },
+  "edit-shop": function (d) { create(d.n, [d.n]); },
   "edit-save": function () {
     var name = draft.name.trim(), id = view.arg;
-    var taken = allLists(family.data).some(function (l) { return l.id !== id && nameKey(l.name) === nameKey(name); });
-    draft.err = !name ? "צריך לתת לרשימה שם." : taken ? "כבר יש רשימה בשם הזה." : "";
+    draft.err = !name ? "צריך לתת לרשימה שם." : nameTaken(name, id) ? "כבר יש רשימה בשם הזה." : "";
     if (draft.err) { render(); el("lName").focus(); return; }
-    if (isNew()) {
-      id = uid("l");
-      if (!change("", newListOps(family.data, id, name, draft.stores))) return;
-      draft = null; replaceScreen("list/" + id);
-      return;
-    }
-    var l = listHere();
-    if ((l.name !== name || l.stores.join("|") !== draft.stores.join("|")) && !change("", [{ col: "lists", id: id, patch: { name: name, stores: draft.stores } }])) return;
+    if (isNew()) { create(name, []); return; }
+    var l = listHere(), patch = { name: name };
+    if (l.stores.join() === l.name) patch.stores = []; /* it was the shop's list, and has another name now */
+    if (l.name !== name && !change("", [{ col: "lists", id: id, patch: patch }])) return;
     leaveEdit();
   },
   "edit-delete": function () {
@@ -66,4 +72,5 @@ export var editActions = {
 };
 export function wireEdit() {
   document.addEventListener("input", function (ev) { if (ev.target.id === "lName" && draft) { draft.name = ev.target.value; draft.err = ""; } });
+  document.addEventListener("keydown", function (ev) { if (ev.target.id === "lName" && ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); editActions["edit-save"](); } });
 }

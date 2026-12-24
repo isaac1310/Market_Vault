@@ -10,7 +10,7 @@ import { adoptBasis, checkPrice, median, priceVerdict, rankEntries, trendOf, usu
 import { basketFor, basketRanking, bestSplit, storeStats } from "./basket.mjs";
 import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit, startOffer } from "./compare.mjs";
 import { parseProductPaste } from "./paste.mjs";
-import { CART_MS, missingDepts, photosIn, removePhotoOps, setPhotoOps, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, tapOps, viewOf } from "./family.mjs";
+import { CART_MS, noteOf, deptNames, deptsToAdd, knownDept, missingDepts, photosIn, removePhotoOps, setPhotoOps, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, tapOps, viewOf } from "./family.mjs";
 import { offersDemo } from "./config.mjs";
 import { DEPT_NAMES, deptFor, guessDept, ownDeptFor } from "./departments.mjs";
 
@@ -592,6 +592,24 @@ export function selfTests() {
     var d = familyOf(["חלב"]), r = suggest(d, [product("חלב", [], { category: "חלב" }), product("אורז חלבי", [])], "a", "חל", 8).map(function (x) { return x.name; });
     return r[0] === "חלב" && r.filter(function (n) { return n === "חלב"; }).length === 1 && r.indexOf("אורז חלבי") > 0;
   });
+  t("הערה — אחת לכל מוצר בכל הרשימות, ושתי הערות שונות נשמרות יחד", function () {
+    var d = familyOf(["חלב", "לחם"]), a = itemId("a", "חלב"), b = itemId("b", "חלב");
+    applyOps(d, [{ col: "items", id: a, patch: { note: "תנובה" } }]); applyOps(d, addOps(d, "b", { name: "חלב", cat: "מוצרי חלב" }, "me"));
+    var copied = d.items[b].note === "תנובה" && noteOf(d, b) === "תנובה";
+    applyOps(d, [{ col: "items", id: b, patch: { note: "3%" } }]);
+    var both = noteOf(d, a) === noteOf(d, b) && noteOf(d, a).indexOf("תנובה") > -1 && noteOf(d, a).indexOf("3%") > -1, x = rowOf(d, a);
+    var quiet = editOps(d, x, Object.assign({}, x, { note: noteOf(d, a) })).length === 0;
+    var ops = editOps(d, x, Object.assign({}, x, { note: "1%" })), back = invertOps(d, ops); applyOps(d, ops);
+    var one = d.items[a].note === "1%" && d.items[b].note === "1%"; applyOps(d, back);
+    var undone = d.items[a].note === "תנובה" && d.items[b].note === "3%";
+    applyOps(d, [{ col: "items", id: b, patch: { note: "תנובה 3%" } }]);
+    return copied && both && quiet && one && undone && noteOf(d, a) === "תנובה 3%" && suggest(d, [], "a", "3%", 5)[0].name === "חלב";
+  });
+  t("רשימה — חיפוש חופשי: מילים בכל סדר, ולפי ההערה", function () {
+    var d = familyOf(["קפה טורקי", "קפה שחור", "נייר"]), names = function (q) { return suggest(d, [], "a", q, 12).map(function (x) { return x.name; }); };
+    d.items[itemId("a", "נייר")].note = "לולו רך";
+    return names("טורקי קפה").join() === "קפה טורקי" && names("לולו נייר").join() === "נייר" && names("רך")[0] === "נייר" && names("קפה תפוז").length === 0;
+  });
   t("מחלקה — ניחוש לפי השם, ולפי קטגוריית המחירים כשהיא מוכרת", function () {
     var want = { "אפונה קפואה": "קפואים", "מלפפון": "ירקות ופירות", "מלפפון חמוץ": "שימורים", "פילה טונה בשמן": "שימורים", "סבון כלים": "ניקיון ובית", "סבון גוף": "טואלטיקה", "מרכך כביסה": "כביסה", "חלב 3%": "מוצרי חלב", "דגני בוקר": "אחר", "משהו לא מוכר": "אחר" };
     return Object.keys(want).every(function (n) { return guessDept(n) === want[n]; }) && deptFor("אנטריקוט", "בשר") === "בשר ועוף" && deptFor("משהו", "דגים") === "דגים";
@@ -629,6 +647,29 @@ export function selfTests() {
     applyOps(d, [{ col: "items", id: itemId("a", "קמח"), patch: { cat: "אחר" } }]); applyOps(d, addDeptOps(d, "יבשים"));
     return together && cat("אורז") === "יבשים" && cat("קטשופ") === "מזווה" && cat("קמח") === "אחר" && deptOf(d, "פסטה") === "יבשים" && deptOf(d, "קפה") === "מזווה" &&
       ownDeptFor(["יבשים", "חטיפים ומתוקים"], "סוכריות") === "חטיפים ומתוקים" && ownDeptFor(["מזווה ויבשים"], "שמן") === "מזווה ויבשים";
+  });
+  t("מחלקה מובנית — שינוי שם: סדר, מוצרים, ניחוש, ציור וביטול", function () {
+    var d = familyOf(["מלפפון", "חלב", "אורז"]), before = JSON.stringify(d), cat = function (n) { return d.items[itemId("a", n)].cat; };
+    d.lists.a.depts = ["מוצרי חלב", "ירקות ופירות"]; before = JSON.stringify(d.items) + JSON.stringify(d.lists);
+    var ops = renameDeptOps(d, "ירקות ופירות", "ירק"), back = invertOps(d, ops); applyOps(d, ops);
+    var ok = cat("מלפפון") === "ירק" && deptOf(d, "גזר") === "ירק" && deptOf(d, "גזר", "ירקות ופירות") === "ירק" && deptOrder(d, d.lists.a)[1] === "ירק" && deptNames(d)[0] === "ירק" && deptNames(d).indexOf("ירקות ופירות") < 0 &&
+      knownDept(d, "ירקות ופירות") === "ירק" && ownDepts(d).indexOf("ירק") > -1 && deptNames(d).length === deptNames(familyOf([])).length && deptsToAdd(d).indexOf("ירקות ופירות") < 0;
+    applyOps(d, renameDeptOps(d, "ירק", "ירקות")); ok = ok && deptOf(d, "גזר") === "ירקות" && cat("מלפפון") === "ירקות" && d.family.home.was["ירקות"] === "ירקות ופירות";
+    applyOps(d, renameDeptOps(d, "ירקות", "ירקות ופירות")); ok = ok && !ownDepts(d).length && !d.family.home.gone.length && deptOf(d, "גזר") === "ירקות ופירות";
+    applyOps(d, ops); applyOps(d, back);
+    return ok && JSON.stringify(d.items) + JSON.stringify(d.lists) === before && deptNames(d).join() === deptNames(familyOf([])).join();
+  });
+  t("מחלקה מובנית — מחיקה: המוצרים עוברים, לא מנחשים אותה, והיא יכולה לחזור", function () {
+    var d = familyOf(["מלפפון", "אורז"]), cat = function (n) { return d.items[itemId("a", n)].cat; };
+    applyOps(d, deleteDeptOps(d, "ירקות ופירות"));
+    var ok = cat("מלפפון") === "אחר" && deptOf(d, "גזר", "ירקות ופירות") === "אחר" && knownDept(d, "ירקות ופירות") === "אחר" && deptNames(d).indexOf("ירקות ופירות") < 0 && suggest(d, [], "a", "גזר", 3)[0].cat === "אחר" && deptsToAdd(d)[0] === "ירקות ופירות";
+    var file = readLists(JSON.stringify({ lists: [{ name: "חדשה", items: [{ name: "כרוב", category: "ירקות ופירות" }] }] }), "");
+    ok = ok && missingDepts(d, file).join() === "ירקות ופירות";
+    applyOps(d, addDeptOps(d, "ירקות ופירות")); ok = ok && cat("מלפפון") === "ירקות ופירות" && deptOf(d, "גזר") === "ירקות ופירות" && !ownDepts(d).length;
+    applyOps(d, renameDeptOps(d, "ירקות ופירות", "ירק")); applyOps(d, deleteDeptOps(d, "ירק"));
+    ok = ok && deptNames(d).indexOf("ירק") < 0 && deptOf(d, "גזר") === "אחר" && deptsToAdd(d)[0] === "ירקות ופירות";
+    applyOps(d, addDeptOps(d, "שתייה")); applyOps(d, renameDeptOps(d, "שתייה", "בקבוקים"));
+    return ok && deptOf(d, "קולה") === "בקבוקים" && deptsToAdd(d).indexOf("שתייה") < 0;
   });
   t("ייבוא — מחלקות שחסרות נוצרות לבד, וכמות ויחידה נקראות", function () {
     var d = familyOf(["מיץ"]), item = function (n, c, more) { return Object.assign({ name: n, category: c }, more); };

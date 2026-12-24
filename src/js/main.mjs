@@ -11,8 +11,8 @@ import { wireForms } from "./forms.mjs";
 import { checkActions, checkHead, drawCheck, focusField, wireCheck } from "./screens/check.mjs";
 import { drawProducts, productActions, productsHead, redrawResults, rememberList, wireProducts } from "./screens/products.mjs";
 import { drawLists, dropList, listsActions, listsHead } from "./screens/lists.mjs";
-import { drawList, listActions, listFoot, listHead, removeItem, wireList } from "./screens/list.mjs";
-import { addActions, addHead, drawAdd, redrawAdd, wireAdd } from "./screens/additem.mjs";
+import { listActions, listFoot, listHead, removeItem, wireList } from "./screens/list.mjs";
+import { addActions, addHead, drawAdd, drawListScreen, newSearch, redrawAdd, redrawListScreen, wireAdd } from "./screens/additem.mjs";
 import { applyTextSize, keepAwake } from "./phone.mjs";
 import { photoActions, wirePhotos } from "./screens/photos.mjs";
 import { deptActions, wireDepts } from "./screens/depts.mjs";
@@ -26,7 +26,7 @@ import { runSelfTest } from "./selftest.mjs";
 registerScreen("compare", drawCheck, { head: checkHead });
 registerScreen("stores", drawLists, { head: listsHead });
 registerScreen("products", drawProducts, { head: productsHead, quiet: redrawResults });
-registerScreen("list", drawList, { head: listHead, foot: listFoot, bare: true });
+registerScreen("list", drawListScreen, { head: listHead, foot: listFoot, bare: true, quiet: redrawListScreen });
 registerScreen("add", drawAdd, { head: addHead, bare: true, quiet: redrawAdd });
 registerScreen("edit", drawEdit, { head: editHead, foot: editFoot, bare: true, quiet: function () {} });
 registerScreen("past", drawPast, { head: pastHead, bare: true });
@@ -37,6 +37,7 @@ var actions = Object.assign({ "shop-pick": function () { pickShop(); } }, checkA
 /* The app opens on the lists; on the list itself, for someone who was in one. */
 var KEY_LAST = "familyLists.lastScreen";
 function show(address) {
+  if (address !== view.address) newSearch();
   setScreen(address);
   if (view.screen === "list") rememberList(view.arg);
   if (view.screen === "add") document.getElementById("addQ") && document.getElementById("addQ").focus();

@@ -5,8 +5,9 @@ import { ageLabel, esc, shortDate, todayISO } from "../format.mjs";
 import { SCHEMA_VERSION, mergeInto, normalizeState, validateImport } from "../schema.mjs";
 import { KEY_BACKUP, backupOverdue, currentShop, lastExportDate, lsGet, lsSet, markExported, setCurrentShop, store } from "../store.mjs";
 import { applyPerKilo, categories, categoryCounts, categoryExists, incompleteEntries, perKiloEntries, storeCounts, storeExists, storeKey, storeNames, view } from "../catalog.mjs";
-import { family, importOps, members, membersOps, missingDepts, nameOf, ownDepts, readLists } from "../family.mjs";
-import { ask, askChoice, change, closeDialog, commit, el, icon, openDialog, openSheet, promptText, render, say, setScreen, titleBar } from "../ui.mjs";
+import { artOf, deptNames, family, importOps, members, membersOps, missingDepts, nameOf, readLists } from "../family.mjs";
+import { ask, askChoice, change, closeDialog, commit, drawing, el, icon, openDialog, openSheet, promptText, render, say, setScreen, titleBar } from "../ui.mjs";
+import { OTHER_DEPT } from "../departments.mjs";
 import { TEXT_SIZES, setTextSize, textSize } from "../phone.mjs";
 import { newCategory, newShop } from "../pickers.mjs";
 import { startFillQueue } from "../forms.mjs";
@@ -57,9 +58,10 @@ function textSizeHtml() {
   }).join("") + "</div></section>";
 }
 function deptsHtml() {
-  var own = ownDepts(family.data);
-  return '<details class="card" data-keep="depts"' + (expanded.depts ? " open" : "") + "><summary>המחלקות שלנו (" + own.length + ')</summary><p class="hint">מחלקות שהוספתם לרשימות, למשל לחם או שתייה. כל המשפחה רואה אותן.</p><div class="rows">' + own.map(function (d) {
-    return '<button type="button" class="row" data-act="dept-own" data-n="' + esc(d) + '"><span class="row__text">' + esc(d) + "</span></button>";
+  var all = deptNames(family.data);
+  return '<details class="card" data-keep="depts"' + (expanded.depts ? " open" : "") + "><summary>מחלקות (" + all.length + ')</summary><p class="hint">משותפות לכל המשפחה. לוחצים על מחלקה כדי לשנות את השם או למחוק.</p><div class="rows" id="deptRows">' + all.map(function (d) {
+    var inside = drawing(artOf(d)) + '<span class="row__text">' + esc(d) + "</span>";
+    return d === OTHER_DEPT ? '<div class="row">' + inside + "</div>" : '<button type="button" class="row" data-act="dept-own" data-n="' + esc(d) + '">' + inside + '<small class="row__edit">שינוי</small></button>';
   }).join("") + '</div><button type="button" class="btn btn--full" id="deptAdd" data-act="dept-add">הוספה</button></details>';
 }
 

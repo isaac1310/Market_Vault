@@ -45,10 +45,15 @@ History, the family's lists and data tidying live on the other tabs.
   and one tap puts it back. Four hours after a tick it moves to "קניתם בעבר" by itself, where
   one tap puts it back on the list. "קניות קודמות", at the end of a list, shows past
   shops by date and puts back a product or a whole shop. Nothing is ever "finished".
+- The search on top of a list finds any product the family knows, by any words of
+  its name or by its note, and one tap adds it; Enter adds what was typed.
+- A new list is one tap on a shop, or a name for anything else. Notes belong to
+  the product, so every list shows the same one.
 - Adding stays on the add screen: tap or type one product after another, and go
   back when done.
-- A family can add its own departments, from a list's edit screen, a product's
-  sheet or the settings. The ready-made ones (deli, bread, drinks, pantry,
+- A family can add, rename and delete departments, the built-in ones too (all but
+  "אחר"), from a list's edit screen or the settings, and add one from a product's
+  sheet. The ready-made ones (deli, bread, drinks, pantry,
   snacks) take their products out of "אחר" by themselves, and an import makes the
   departments its file names.
 - A product can have a photo, from its sheet. The phone shrinks it first; the list
@@ -70,8 +75,9 @@ is decided by `firestore.rules`, which is pasted by hand into the console with
 `OWNER_EMAIL` replaced. The web addresses the app runs on must be listed under
 Authentication → Settings → Authorized domains.
 
-Everything sits under one document, `families/home` (`emails`, `names`, and `depts`,
-the departments the family added), in
+Everything sits under one document, `families/home` (`emails`, `names`, `depts`,
+the departments the family added, `gone`, the built-in ones it took out, and
+`was`, the first names of renamed ones), in
 `lists`, `items`, `purchases` and `photos`. `purchases` is written on every tick, one a day
 for each product, and read only when someone opens קניות קודמות (three months
 back), so it costs nothing day to day.

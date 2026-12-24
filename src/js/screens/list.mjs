@@ -2,8 +2,7 @@
    second one in the cart sheet takes it out; there is no shopping mode and
    nothing to finish. */
 import { esc } from "../format.mjs";
-import { deptArt } from "../departments.mjs";
-import { LIST_UNITS, amountText, deptNames, editOps, family, itemId, knownDept, nameOf, removeOps, stepQty, tapOps, viewOf } from "../family.mjs";
+import { LIST_UNITS, amountText, artOf, deptNames, editOps, family, itemId, knownDept, nameOf, noteOf, notesOf, removeOps, stepQty, tapOps, viewOf } from "../family.mjs";
 import { view } from "../catalog.mjs";
 import { backBar, change, closeDialog, drawing, el, goBack, icon, openDialog, render, thumbImg, toast } from "../ui.mjs";
 import { bagArt } from "../bag.mjs";
@@ -22,7 +21,7 @@ export function listHead() {
   var l = listHere();
   if (!l) return backBar("רשימה", "", "list-back");
   var v = viewOf(family.data, view.arg, Date.now()), left = v.need.length;
-  return backBar(esc(l.name), esc(l.stores.join(", ")), "list-back",
+  return backBar(esc(l.name), "", "list-back",
       '<button type="button" class="icon-btn" data-screen="compare" aria-label="בדיקת מחיר">' + icon("compare") + '</button><button type="button" class="btn btn--head" data-screen="edit/' + view.arg + '">עריכה</button>') +
     (v.cart.length ? '<div class="progress"><div><b class="num">' + v.cart.length + " מתוך " + v.total + " בעגלה, " + v.pct + "%</b><span>" + (!left ? "הכול בעגלה" : left === 1 ? "נשאר מוצר אחד" : "נשארו " + left + " מוצרים") +
       '</span></div><div class="progress__track" role="progressbar" aria-label="התקדמות הקנייה" aria-valuenow="' + v.pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + v.pct + '%"></i></div></div>' : "");
@@ -30,10 +29,10 @@ export function listHead() {
 export function drawList() {
   var l = listHere();
   if (!l) return goneHtml();
-  var v = viewOf(family.data, view.arg, Date.now()), past = allPast === view.arg ? v.past : v.past.slice(0, PAST_SHOWN), html = familyNotice();
+  var v = viewOf(family.data, view.arg, Date.now()), past = allPast === view.arg ? v.past : v.past.slice(0, PAST_SHOWN), html = familyNotice(), notes = notesOf(family.data);
   if (!v.need.length) html += '<div class="empty">' + bagArt("bag--mid") + "<h2>" + (v.cart.length ? "הכול בעגלה" : "אין מה לקנות כרגע") + "</h2><p>" + (v.cart.length ? "אין צורך לסיים. הרשימה נשמרת לבד." : "מוסיפים מוצר בכפתור למטה.") + "</p></div>";
   html += v.groups.map(function (g) {
-    return '<section class="card card--list card--dept" data-key="dept|' + esc(g.dept) + '"><div class="dept">' + drawing(deptArt(g.dept)) + "<h2>" + esc(g.dept) + "</h2>" + gripBtn("dept_" + g.dept, g.dept) + "</div>" + g.items.map(needRow).join("") + "</section>";
+    return '<section class="card card--list card--dept" data-key="dept|' + esc(g.dept) + '"><div class="dept">' + drawing(artOf(g.dept)) + "<h2>" + esc(g.dept) + "</h2>" + gripBtn("dept_" + g.dept, g.dept) + "</div>" + g.items.map(function (x) { return needRow(x, noteOf(family.data, x.id, notes)); }).join("") + "</section>";
   }).join("");
   if (v.past.length) html += '<section class="card card--list"><div class="dept"><h2>קניתם בעבר</h2><small>לחיצה מחזירה לרשימה</small></div>' + past.map(function (x) {
     return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', החזרה לרשימה"><span class="dot dot--add">' + icon("plus") + '</span><span class="item__text">' + esc(x.name) + "</span></button>" + photoBtn(x));
@@ -50,9 +49,9 @@ function photoBtn(x) {
   var pic = thumbImg(x.thumb);
   return pic ? '<button type="button" class="photo-btn" id="photo_' + esc(x.id) + '" data-act="photo-open" data-i="' + esc(x.id) + '" aria-label="תמונה של ' + esc(x.name) + '">' + pic + "</button>" : "";
 }
-function needRow(x) {
+function needRow(x, note) {
   var other = x.by !== family.me;
-  return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', סימון שנקנה"><span class="dot"></span><span class="item__text">' + esc(x.name) + (x.note ? "<small>" + esc(x.note) + "</small>" : "") + "</span>" +
+  return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', סימון שנקנה"><span class="dot"></span><span class="item__text">' + esc(x.name) + (note ? "<small>" + esc(note) + "</small>" : "") + "</span>" +
     (other ? '<span class="face" role="img" aria-label="נוסף על ידי ' + esc(nameOf(x.by)) + '">' + esc(nameOf(x.by).charAt(0).toUpperCase()) + "</span>" : "") + "</button>" + photoBtn(x) +
     '<button type="button" class="qty" id="qty_' + esc(x.id) + '" data-act="item-edit" data-i="' + esc(x.id) + '" aria-label="עריכת ' + esc(x.name) + ", " + esc(amountText(x)) + '"><span class="num">' + esc(amountText(x)) + icon("down") + "</span></button>");
 }
@@ -82,7 +81,7 @@ var shown = null;
 export function openItem(x) {
   shown = Object.assign({}, x);
   el("iTitle").textContent = x.name;
-  el("iName").value = x.name; el("iNote").value = x.note;
+  el("iName").value = x.name; el("iNote").value = noteOf(family.data, x.id);
   el("iUnit").innerHTML = LIST_UNITS.map(function (u) { return "<option>" + u + "</option>"; }).join(""); el("iUnit").value = x.unit;
   fillDepts(x.cat);
   drawQty();

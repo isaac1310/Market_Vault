@@ -3,7 +3,7 @@
    can change different things in one list at the same moment, and undoing a
    change puts back only what that change touched:
      { col, id, set: {whole document} } | { col, id, patch: {fields} } | { col, id, del: true } */
-import { DEPT_NAMES, DEPTS, OTHER_DEPT, builtIn, commonProducts, deptFor, ownDeptFor } from "./departments.mjs";
+import { DEPT_NAMES, DEPTS, EXTRA_DEPTS, OTHER_DEPT, builtIn, commonProducts, deptArt, deptFor, isKnownDept, ownDeptFor } from "./departments.mjs";
 
 export var LIST_UNITS = ["יח׳", "ק״ג", "אריזות", "ליטר"];
 /* A ticked product stays "in the cart" this long, then becomes "bought before":
@@ -35,16 +35,39 @@ export function stageOf(item, now) { return !item.boughtAt ? "need" : now - item
 
 /* ---------- departments ----------
    The built-in ones, and the family's own, which sit on the family's document
-   so everyone has them. */
+   so everyone has them: `depts` are their names, `gone` the built-in ones the
+   family took out, `was` the first name of each renamed one. Renaming a built-in
+   one takes it out and adds one of their own in its place, so a phone that still
+   runs 8.2.1, which knows only `depts`, shows its products under the new name. */
 export function ownDepts(data) { return data.family.home.depts || []; }
-export function deptNames(data) { return DEPT_NAMES.filter(function (d) { return d !== OTHER_DEPT; }).concat(ownDepts(data), OTHER_DEPT); }
+function goneDepts(data) { return data.family.home.gone || []; }
+function firstNames(data) { return data.family.home.was || {}; }
+/* what a built-in department is called now; "" when it was deleted */
+function nameNow(data, dept) {
+  if (goneDepts(data).indexOf(dept) < 0) return dept;
+  return ownDepts(data).filter(function (d) { return firstNames(data)[d] === dept; })[0] || "";
+}
+export function deptNames(data) {
+  var builtIns = DEPT_NAMES.filter(function (d) { return d !== OTHER_DEPT; }).map(function (d) { return nameNow(data, d); }).filter(Boolean);
+  return builtIns.concat(ownDepts(data).filter(function (d) { return builtIns.indexOf(d) < 0; }), OTHER_DEPT);
+}
 /* a department that is gone counts as "אחר" */
-export function knownDept(data, cat) { return DEPTS[cat] || ownDepts(data).indexOf(cat) > -1 ? cat : OTHER_DEPT; }
+export function knownDept(data, cat) {
+  if (ownDepts(data).indexOf(cat) > -1) return cat;
+  return DEPTS[cat] && nameNow(data, cat) || OTHER_DEPT;
+}
 /* where a product belongs, from its price category and its name */
 export function deptOf(data, name, category) {
   if (ownDepts(data).indexOf(category) > -1) return category;
-  var d = deptFor(name, category);
-  return d === OTHER_DEPT ? ownDeptFor(ownDepts(data), name) : d;
+  var d = nameNow(data, deptFor(name, category)) || nameNow(data, deptFor(name)) || OTHER_DEPT;
+  return d === OTHER_DEPT ? ownDeptFor(ownDepts(data), name, firstNames(data)) : d;
+}
+/* a renamed department keeps its drawing */
+export function artOf(name) { return deptArt(firstNames(family.data)[name] || name); }
+/* the ready-made departments the family does not have: never added, or deleted */
+export function deptsToAdd(data) {
+  var have = deptNames(data).map(nameKey), was = firstNames(data), used = ownDepts(data).map(function (d) { return was[d]; });
+  return goneDepts(data).concat(EXTRA_DEPTS.map(function (x) { return x.name; })).filter(function (d) { return have.indexOf(nameKey(d)) < 0 && used.indexOf(d) < 0; });
 }
 /* the family's department order for a list; a department added later goes last,
    before "אחר" when that one stands at the end */
@@ -83,7 +106,7 @@ export function addOps(data, listId, product, me) {
   if (was) return was.boughtAt ? [{ col: "items", id: id, patch: { boughtAt: 0, boughtBy: "", by: me } }] : [];
   return [{ col: "items", id: id, set: {
     list: listId, name: product.name.trim().replace(/\s+/g, " "), cat: product.cat && knownDept(data, product.cat) === product.cat ? product.cat : deptOf(data, product.name), qty: product.qty || 1,
-    unit: LIST_UNITS.indexOf(product.unit) < 0 ? LIST_UNITS[0] : product.unit, note: product.note || "", by: me,
+    unit: LIST_UNITS.indexOf(product.unit) < 0 ? LIST_UNITS[0] : product.unit, note: product.note || noteOf(data, id), by: me,
     pos: lastPos(itemsIn(data, listId)) + 1, boughtAt: product.boughtAt || 0, boughtBy: "", times: product.times || 0, photo: product.photo || "", thumb: product.photo ? product.thumb : "" } }];
 }
 /* several at once. What is already on the list, or in the cart right now, stays
@@ -115,13 +138,33 @@ export function tapOps(item, me, now) {
   return [{ col: "items", id: item.id, patch: { boughtAt: 0, boughtBy: "", times: Math.max(0, times - 1) } }, { col: "purchases", id: bought.id, del: true, was: bought.set }];
 }
 export function removeOps(item) { return [{ col: "items", id: item.id, del: true }]; }
+/* ---------- notes ----------
+   A product has one note, the same in every list. Each list's copy keeps the
+   text, so deleting a list loses nothing. Copies that differ (written before
+   8.4.0, or by a phone that has not updated) are shown together until someone
+   edits the note, which then writes the one text to all of them. */
+function productKey(id) { return id.slice(id.indexOf("~") + 1); }
+export function notesOf(data) {
+  var all = {}, out = {};
+  Object.keys(data.items).forEach(function (id) { var n = data.items[id].note, k = productKey(id); if (n) (all[k] = all[k] || []).push(n); });
+  Object.keys(all).forEach(function (k) {
+    var texts = all[k].filter(function (n, i) { return all[k].indexOf(n) === i; });
+    out[k] = texts.filter(function (n) { return !texts.some(function (m) { return m !== n && m.indexOf(n) > -1; }); }).join(", ");
+  });
+  return out;
+}
+export function noteOf(data, id, notes) { return (notes || notesOf(data))[productKey(id)] || ""; }
 /* the name is part of the id, so a new name is a new document */
 export function editOps(data, item, next) {
-  var id = itemId(item.list, next.name), patch = {};
-  ["name", "qty", "unit", "note", "cat"].forEach(function (k) { if (next[k] !== item[k]) patch[k] = next[k]; });
-  if (!Object.keys(patch).length) return [];
-  if (id === item.id) return [{ col: "items", id: id, patch: patch }];
-  return [{ col: "items", id: item.id, del: true }, { col: "items", id: id, set: Object.assign({}, data.items[item.id], patch) }];
+  var id = itemId(item.list, next.name), patch = {}, note = noteOf(data, item.id), others = [];
+  ["name", "qty", "unit", "cat"].forEach(function (k) { if (next[k] !== item[k]) patch[k] = next[k]; });
+  if (id !== item.id) return [{ col: "items", id: item.id, del: true }, { col: "items", id: id, set: Object.assign({}, data.items[item.id], patch, { note: next.note }) }];
+  if (next.note !== note) {
+    if (next.note !== item.note) patch.note = next.note;
+    others = rowsOf(data.items).filter(function (x) { return x.id !== id && productKey(x.id) === productKey(id) && x.note !== next.note; })
+      .map(function (x) { return { col: "items", id: x.id, patch: { note: next.note } }; });
+  }
+  return (Object.keys(patch).length ? [{ col: "items", id: id, patch: patch }] : []).concat(others);
 }
 
 /* a place between two neighbours; only the moved one is written */
@@ -148,24 +191,33 @@ export function newListOps(data, id, name, stores) {
 export function deleteListOps(data, listId) {
   return itemsIn(data, listId).map(function (x) { return { col: "items", id: x.id, del: true }; }).concat({ col: "lists", id: listId, del: true });
 }
-function ownDeptsOp(names) { return { col: "family", id: "home", patch: { depts: names } }; }
-function withDepts(data, names) { return { family: { home: Object.assign({}, data.family.home, { depts: names }) } }; }
+function homeOp(patch) { return { col: "family", id: "home", patch: patch }; }
+function withHome(data, patch) { return { family: { home: Object.assign({}, data.family.home, patch) } }; }
+function without(names, name) { return names.filter(function (d) { return d !== name; }); }
 /* products the new department knows move into it, unless someone has put them
-   where the app would not have */
+   where the app would not have. A deleted built-in one comes back as it was. */
 export function addDeptOps(data, name) {
-  var names = ownDepts(data).concat(name), next = withDepts(data, names);
-  return [ownDeptsOp(names)].concat(rowsOf(data.items).filter(function (x) { return knownDept(data, x.cat) === deptOf(data, x.name) && deptOf(next, x.name) === name; })
+  var patch = goneDepts(data).indexOf(name) > -1 ? { gone: without(goneDepts(data), name) } : { depts: ownDepts(data).concat(name) }, next = withHome(data, patch);
+  return [homeOp(patch)].concat(rowsOf(data.items).filter(function (x) { return knownDept(data, x.cat) === deptOf(data, x.name) && deptOf(next, x.name) === name; })
     .map(function (x) { return { col: "items", id: x.id, patch: { cat: name } }; }));
 }
 export function renameDeptOps(data, from, to) {
   function swap(names) { return names.map(function (d) { return d === from ? to : d; }); }
-  return [ownDeptsOp(swap(ownDepts(data)))].concat(
+  var own = ownDepts(data), gone = goneDepts(data), was = Object.assign({}, firstNames(data)), first = was[from] || from, patch = {};
+  delete was[from];
+  if (gone.indexOf(to) > -1) { patch.gone = without(gone, to); patch.depts = without(own, from); } /* a built-in one gets its first name back */
+  else { patch.depts = own.indexOf(from) < 0 ? own.concat(to) : swap(own); if (first !== to && isKnownDept(first)) was[to] = first; }
+  if (own.indexOf(from) < 0) patch.gone = (patch.gone || gone).concat(from);
+  if (JSON.stringify(was) !== JSON.stringify(firstNames(data))) patch.was = was;
+  return [homeOp(patch)].concat(
     allLists(data).filter(function (l) { return (l.depts || []).indexOf(from) > -1; }).map(function (l) { return { col: "lists", id: l.id, patch: { depts: swap(l.depts) } }; }),
     rowsOf(data.items).filter(function (x) { return x.cat === from; }).map(function (x) { return { col: "items", id: x.id, patch: { cat: to } }; }));
 }
 export function deleteDeptOps(data, name) {
-  var names = ownDepts(data).filter(function (d) { return d !== name; }), next = withDepts(data, names);
-  return [ownDeptsOp(names)].concat(rowsOf(data.items).filter(function (x) { return x.cat === name; })
+  var was = Object.assign({}, firstNames(data)), patch = ownDepts(data).indexOf(name) < 0 ? { gone: goneDepts(data).concat(name) } : { depts: without(ownDepts(data), name) };
+  if (was[name]) { delete was[name]; patch.was = was; }
+  var next = withHome(data, patch);
+  return [homeOp(patch)].concat(rowsOf(data.items).filter(function (x) { return x.cat === name; })
     .map(function (x) { return { col: "items", id: x.id, patch: { cat: deptOf(next, x.name) } }; }));
 }
 /* ---------- photos ----------
@@ -207,12 +259,14 @@ export function invertOps(data, ops) {
 
 /* ---------- search ----------
    What this list knows, then the other lists, then the price catalogue, then
-   common products. One line per name. */
+   common products. One line per name. The words can come in any order, and a
+   product is found by its note too. */
 export function suggest(data, products, listId, query, limit) {
-  var seen = {}, out = [], q = nameKey(query);
+  var seen = {}, out = [], q = nameKey(query), notes = notesOf(data);
   function add(name, cat, unit, times, from) {
     var k = nameKey(name), had = seen[k];
     if (k && !had) { had = seen[k] = { name: name, cat: cat, unit: unit, times: times || 0, order: out.length }; out.push(had); }
+    if (had && from && !had.says) had.says = noteOf(data, from.id, notes);
     if (had && !had.photo && from && from.photo) { had.photo = from.photo; had.thumb = from.thumb; }
   }
   var mine = itemsIn(data, listId), others = rowsOf(data.items).filter(function (x) { return x.list !== listId; });
@@ -224,7 +278,12 @@ export function suggest(data, products, listId, query, limit) {
     out.sort(function (a, b) { return b.times - a.times || a.order - b.order; });
     return out.slice(0, limit);
   }
-  function rank(x) { var k = nameKey(x.name); return k === q ? 0 : k.indexOf(q) === 0 ? 1 : k.indexOf(" " + q) > -1 ? 2 : k.indexOf(q) > -1 ? 3 : 9; }
+  var words = q.split(" ");
+  function hasAll(text) { return words.every(function (w) { return text.indexOf(w) > -1; }); }
+  function rank(x) {
+    var k = nameKey(x.name);
+    return k === q ? 0 : k.indexOf(q) === 0 ? 1 : k.indexOf(" " + q) > -1 ? 2 : k.indexOf(q) > -1 ? 3 : hasAll(k) ? 4 : hasAll(k + " " + nameKey(x.says)) ? 5 : 9;
+  }
   return out.map(function (x) { return Object.assign(x, { rank: rank(x) }); }).filter(function (x) { return x.rank < 9; })
     .sort(function (a, b) { return a.rank - b.rank || b.times - a.times || a.order - b.order; }).slice(0, limit);
 }
@@ -271,7 +330,9 @@ export function missingDepts(data, found) {
   var have = deptNames(data).map(nameKey), out = [];
   found.forEach(function (f) { f.items.forEach(function (p) {
     var name = p.category.trim().replace(/\s+/g, " "), k = nameKey(name);
-    if (!name || name.length > 30 || builtIn(name) || NO_DEPT.test(name) || have.indexOf(k) > -1) return;
+    if (builtIn(name) && nameNow(data, builtIn(name))) return;
+    name = builtIn(name) || name; k = nameKey(name); /* a deleted one comes back */
+    if (!name || name.length > 30 || NO_DEPT.test(name) || have.indexOf(k) > -1) return;
     have.push(k); out.push(name);
   }); });
   return out;
