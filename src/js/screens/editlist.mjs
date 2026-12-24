@@ -1,4 +1,5 @@
-/* A list's own details: name, shops, and the order its departments stand in. */
+/* A list's own details: name, shops, and the order its departments stand in,
+   which can also be dragged on the list itself. */
 import { esc, uid } from "../format.mjs";
 import { storeNames, view } from "../catalog.mjs";
 import { DEPTS } from "../departments.mjs";
@@ -32,7 +33,8 @@ function knownShops() {
 function leaveEdit() { var to = isNew() ? "stores" : "list/" + view.arg; draft = null; goBack(to); }
 export function dropDept(from, to, after) {
   change("", moveDeptOps(family.data, view.arg, from, to, after)); render();
-  if (el("dept_" + from)) el("dept_" + from).focus({ preventScroll: true });
+  var grip = el("dept_" + from);
+  if (grip) { grip.focus({ preventScroll: true }); grip.scrollIntoView({ block: "nearest" }); }
 }
 export var editActions = {
   "edit-back": leaveEdit,

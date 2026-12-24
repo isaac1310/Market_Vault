@@ -8,7 +8,9 @@ The logic suite covers the data. These need a person and a phone.
 2. Close the app and open it again: still signed in, and on the list you left.
 3. Add: type, press Enter; tap a suggestion. The keyboard opens by itself.
 4. Swipe a row left and right; a short swipe springs back. Scrolling never swipes.
-5. Drag a product by its handle, within a department, into another one, and past the edge of the screen.
+5. Drag a department by its handle: they fold to their names, and its products move with it.
+5b. Tick three products, open בעגלה, put two back without closing it.
+5c. At the end of a list open קניות קודמות: put back one product, then a whole shop, then undo.
 6. The phone's back button: from adding to the list, from the list to all lists, and closes an open sheet.
 7. Prices recorded before the update are all still there.
 

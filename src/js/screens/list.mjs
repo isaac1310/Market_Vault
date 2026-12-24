@@ -1,8 +1,9 @@
 /* One list, at home and in the shop alike. A tap puts a product in the cart, a
-   second tap takes it out; there is no shopping mode and nothing to finish. */
+   second one in the cart sheet takes it out; there is no shopping mode and
+   nothing to finish. */
 import { esc } from "../format.mjs";
 import { DEPTS, DEPT_NAMES } from "../departments.mjs";
-import { LIST_UNITS, amountText, editOps, family, itemId, moveItemOps, nameOf, removeOps, stepQty, tapOps, viewOf } from "../family.mjs";
+import { LIST_UNITS, amountText, editOps, family, itemId, nameOf, removeOps, stepQty, tapOps, viewOf } from "../family.mjs";
 import { view } from "../catalog.mjs";
 import { backBar, change, closeDialog, drawing, el, goBack, icon, openDialog, render, toast } from "../ui.mjs";
 import { bagArt } from "../bag.mjs";
@@ -30,38 +31,45 @@ export function drawList() {
   var v = viewOf(family.data, view.arg, Date.now()), past = allPast === view.arg ? v.past : v.past.slice(0, PAST_SHOWN), html = familyNotice();
   if (!v.need.length) html += '<div class="empty">' + bagArt("bag--mid") + "<h2>" + (v.cart.length ? "הכול בעגלה" : "אין מה לקנות כרגע") + "</h2><p>" + (v.cart.length ? "אין צורך לסיים. הרשימה נשמרת לבד." : "מוסיפים מוצר בכפתור למטה.") + "</p></div>";
   html += v.groups.map(function (g) {
-    return '<section class="card card--list"><div class="dept" data-key="head|' + esc(g.dept) + '">' + drawing(DEPTS[g.dept]) + "<h2>" + esc(g.dept) + "</h2></div>" + g.items.map(needRow).join("") + "</section>";
+    return '<section class="card card--list card--dept" data-key="dept|' + esc(g.dept) + '"><div class="dept">' + drawing(DEPTS[g.dept]) + "<h2>" + esc(g.dept) + "</h2>" + gripBtn("dept_" + g.dept, g.dept) + "</div>" + g.items.map(needRow).join("") + "</section>";
   }).join("");
-  if (v.cart.length) html += '<section class="card card--list"><div class="dept"><h2>כבר בעגלה</h2></div>' + v.cart.map(function (x) {
-    return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', החזרה לרשימה"><span class="dot dot--done">' + icon("check") + '</span><span class="item__text is-done">' + esc(x.name) + "</span><small>סימון: " + esc(nameOf(x.boughtBy)) + "</small></button>");
-  }).join("") + "</section>";
   if (v.past.length) html += '<section class="card card--list"><div class="dept"><h2>קניתם בעבר</h2><small>לחיצה מחזירה לרשימה</small></div>' + past.map(function (x) {
     return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', החזרה לרשימה"><span class="dot dot--add">' + icon("plus") + '</span><span class="item__text">' + esc(x.name) + "</span></button>");
   }).join("") + (past.length < v.past.length ? '<button type="button" class="btn btn--text btn--full" data-act="past-all">עוד ' + (v.past.length - past.length) + "</button>" : "") + "</section>";
+  html += '<button type="button" class="btn btn--text btn--full" id="openPast" data-act="past-open">' + icon("history") + "קניות קודמות, לפי תאריך</button>";
+  if (el("cartDlg").open) drawCart(); /* someone else may be ticking too */
   return html;
 }
-function slideRow(x, inside, key) {
-  return '<div class="item"' + (key ? ' data-key="' + esc(key) + '"' : "") + '><div class="item__bin" aria-hidden="true">' + icon("bin") + '<span>מחיקה</span></div><div class="item__slide" data-swipe="' + esc(x.id) + '">' + inside + "</div></div>";
+function slideRow(x, inside) {
+  return '<div class="item"><div class="item__bin" aria-hidden="true">' + icon("bin") + '<span>מחיקה</span></div><div class="item__slide" data-swipe="' + esc(x.id) + '">' + inside + "</div></div>";
 }
 function needRow(x) {
   var other = x.by !== family.me;
   return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', סימון שנקנה"><span class="dot"></span><span class="item__text">' + esc(x.name) + (x.note ? "<small>" + esc(x.note) + "</small>" : "") + "</span>" +
     (other ? '<span class="face" role="img" aria-label="נוסף על ידי ' + esc(nameOf(x.by)) + '">' + esc(nameOf(x.by).charAt(0).toUpperCase()) + "</span>" : "") + "</button>" +
-    '<button type="button" class="qty" id="qty_' + esc(x.id) + '" data-act="item-edit" data-i="' + esc(x.id) + '" aria-label="עריכת ' + esc(x.name) + ", " + esc(amountText(x)) + '"><span class="num">' + esc(amountText(x)) + icon("down") + "</span></button>" + gripBtn("grip_" + x.id, x.name), "item|" + x.id);
+    '<button type="button" class="qty" id="qty_' + esc(x.id) + '" data-act="item-edit" data-i="' + esc(x.id) + '" aria-label="עריכת ' + esc(x.name) + ", " + esc(amountText(x)) + '"><span class="num">' + esc(amountText(x)) + icon("down") + "</span></button>");
 }
 export function listFoot() {
-  return listHere() ? '<button type="button" class="btn btn--add" id="addItem" data-screen="add/' + view.arg + '"' + (family.online ? "" : " disabled") + ">" + icon("plus") + "הוספת מוצר</button>" : "";
+  if (!listHere()) return "";
+  var n = viewOf(family.data, view.arg, Date.now()).cart.length;
+  return '<button type="button" class="btn btn--add" id="addItem" data-screen="add/' + view.arg + '"' + (family.online ? "" : " disabled") + ">" + icon("plus") + "הוספת מוצר</button>" +
+    (n ? '<button type="button" class="btn btn--cart" id="openCart" data-act="cart-open" aria-haspopup="dialog">' + icon("check") + 'בעגלה <span class="num">' + n + "</span></button>" : "");
 }
 
 /* ---------- actions ---------- */
 export function itemById(id) { return family.data.items[id] ? Object.assign({ id: id }, family.data.items[id]) : null; }
 export function removeItem(id) { var x = itemById(id); if (x) change("נמחק: " + x.name, removeOps(x)); }
-export function dropItem(from, to, after) {
-  var head = to.indexOf("head|") === 0, was = itemById(from), dept = head ? to.slice(5) : "";
-  if (!was) return;
-  var ops = moveItemOps(family.data, from, head ? "" : to.slice(5), after, dept, Date.now()), cat = ops.length && ops[0].patch.cat;
-  change(cat ? was.name + " עבר אל " + cat : "", ops);
-  if (el("grip_" + from)) el("grip_" + from).focus({ preventScroll: true });
+/* ---------- in the cart ----------
+   Under the thumb for the whole trip: what was ticked, the last one first, and
+   one tap puts it back. The sheet stays open, for more than one mistake. */
+function drawCart() {
+  var l = listHere(), cart = l ? viewOf(family.data, view.arg, Date.now()).cart : [];
+  if (!cart.length) { closeDialog(el("cartDlg")); return; }
+  el("cartTitle").textContent = "בעגלה, " + cart.length;
+  el("cartBody").innerHTML = '<div class="rows">' + cart.map(function (x) {
+    var at = new Date(x.boughtAt), time = String(at.getHours()).padStart(2, "0") + ":" + String(at.getMinutes()).padStart(2, "0");
+    return '<button type="button" class="item__main" data-act="cart-back" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', החזרה לרשימה"><span class="dot dot--done">' + icon("check") + '</span><span class="item__text">' + esc(x.name) + "<small>" + esc(amountText(x)) + " · " + esc(nameOf(x.boughtBy)) + ', <span class="num">' + time + '</span></small></span><span class="undo">' + icon("undo") + "החזרה</span></button>";
+  }).join("") + "</div>";
 }
 var shown = null;
 export function openItem(x) {
@@ -82,6 +90,8 @@ function saveItem() {
   change("", editOps(family.data, x, next));
 }
 export var listActions = {
+  "cart-open": function () { drawCart(); openDialog(el("cartDlg")); },
+  "cart-back": function (d) { var x = itemById(d.i); if (x && x.boughtAt) change("", tapOps(x, family.me, Date.now())); },
   "list-back": function () { goBack("stores"); },
   "item-tap": function (d) {
     var x = itemById(d.i);

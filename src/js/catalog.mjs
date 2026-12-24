@@ -3,7 +3,7 @@ import { basisOf, cur, entryStatus, isMeasured } from "./units.mjs";
 import { store } from "./store.mjs";
 
 /* what the user is looking at — never saved */
-export var view = { screen: "compare", arg: "", address: "", filter: { q: "", cat: "", store: "" } };
+export var view = { screen: "stores", arg: "", address: "", filter: { q: "", cat: "", store: "" } };
 
 export function storeKey(name) { return String(name || "").trim(); }
 

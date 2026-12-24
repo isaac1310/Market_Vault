@@ -1,5 +1,7 @@
 /* Drawing the frame, dialogs, and the one way to change the catalogue. */
 import { esc } from "./format.mjs";
+import { APP_NAME } from "./version.mjs";
+import { brandMark } from "./bag.mjs";
 import { currentShop, save, setCurrentShop, store } from "./store.mjs";
 import { view } from "./catalog.mjs";
 import { normalizeState } from "./schema.mjs";
@@ -23,6 +25,8 @@ var ICONS = {
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   down: '<path d="M6 9l6 6 6-6" stroke-width="2.8"/>',
   grip: '<path d="M5 9h14M5 15h14"/>',
+  history: '<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4M12 8v4.5l3 2"/>',
+  undo: '<path d="M14 6l5 4.5-5 4.5M19 10.5H9.5a4.5 4.5 0 0 0 0 9H12"/>',
   bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'
 };
 /* a drawing given as one path: departments and kinds of list */
@@ -32,13 +36,15 @@ export function icon(name) { return '<svg viewBox="0 0 24 24" aria-hidden="true"
 /* ---------- screens ---------- */
 /* Three tabs. The lists and the catalogue share one, and a list with its own
    screens stays under it. */
-var TABS = [["compare", "בדיקה"], ["stores", "קניות"], ["data", "הגדרות"]];
+var TABS = [["stores", "קניות"], ["compare", "בדיקה"], ["data", "הגדרות"]];
 var screens = {};
 /* draw() is the body. more: head() and foot() around it, bare = no tab bar,
    quiet() = redraw only this much when someone else changes a list, because
    the user is typing here. */
 export function registerScreen(id, draw, more) { screens[id] = Object.assign({ draw: draw, head: function () { return ""; }, foot: function () { return ""; } }, more); }
 export function titleBar(title, end) { return '<div class="bar bar--title"><h1>' + title + "</h1>" + (end || "") + "</div>"; }
+/* the app's own name, on the page it opens on */
+export function brandBar() { return '<div class="brand">' + brandMark() + '<h1 dir="ltr">' + APP_NAME + "</h1></div>"; }
 export function backBar(title, sub, act, end, iconName, label) {
   return '<div class="bar"><button type="button" class="icon-btn" data-act="' + act + '" aria-label="' + (label || "חזרה") + '">' + icon(iconName || "prev") + '</button><div class="bar__text"><h1>' + title + "</h1>" + (sub ? "<small>" + sub + "</small>" : "") + "</div>" + (end || "") + "</div>";
 }
@@ -78,7 +84,7 @@ function alerts() {
 var trail = [], scrolls = {};
 export function setScreen(address) {
   var parts = String(address || "").split("/"), id = parts[0] === "calc" ? "compare" : parts[0]; /* old bookmarks */
-  if (!screens[id]) { id = "compare"; parts = [id]; }
+  if (!screens[id]) { id = "stores"; parts = [id]; }
   var arg = parts.slice(1).join("/"), next = arg ? id + "/" + arg : id, moved = next !== view.address;
   var back = trail.length > 1 && trail[trail.length - 2] === next;
   if (moved && view.address) scrolls[view.address] = window.scrollY;

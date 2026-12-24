@@ -36,15 +36,15 @@ first and refuses to ship on a failure. See README for the module rules.
 ## Shape of the app (v8)
 
 The app is called **famCart**; the name lives in `src/js/version.mjs` and the icon
-in `assets/`. Three tabs: **בדיקה** (one-handed price check, home), **קניות**
-(the family's shared lists, and כל המוצרים), הגדרות. Hash ids are `compare`,
+in `assets/`. Three tabs: **קניות** (the family's shared lists, where the app
+opens, and כל המוצרים), **בדיקה** (one-handed price check), הגדרות. Hash ids are `compare`,
 `stores`, `products`, `data`, and `list/ID`, `add/ID`, `edit/ID` for one list;
 `#calc` maps to `#compare`. Schema is still **6**, and the storage keys are
 unchanged: never rename them.
 
 Colours: denim on sand, and clay as the only one that stands out. Three, no more.
 
-Home is for one question — is this a good price? Keep history and tidying off it,
+The price check is for one question — is this a good price? Keep history and tidying off it,
 and keep everything you touch in the lower half of the screen.
 
 Change data only through `commit()` in `ui.mjs`: it keeps the undo copy, saves,

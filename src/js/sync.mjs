@@ -36,6 +36,8 @@ export function leaveFamily() {
   use("firebase");
   news({ status: "signedout", me: "", slow: false, data: emptyFamily() });
 }
+/* everything bought since then, for the past shops screen */
+export function pastPurchases(since) { return source.past(since); }
 /* resolves when the change has reached the others; rejects if it was refused */
 export function sendOps(ops) {
   applyOps(family.data, ops); /* shown at once; a refused change is put back by the source */
@@ -46,7 +48,9 @@ export function sendOps(ops) {
 
 /* ---------- test data ---------- */
 function demoSource() {
-  function read() { try { return JSON.parse(lsGet(KEY_DEMO)); } catch (e) { return null; } }
+  function read() {
+    try { var d = JSON.parse(lsGet(KEY_DEMO)); if (d && !d.purchases) d.purchases = demoFamily(Date.now()).purchases; return d; } catch (e) { return null; }
+  }
   function ready() { lsSet(KEY_SIGNED, "demo"); news({ status: "ready", me: "me@example.com", data: read() || demoFamily(Date.now()) }); }
   /* a second tab plays the second phone */
   window.addEventListener("storage", function (ev) { if (ev.key === KEY_DEMO && family.kind === "demo" && family.status === "ready") ready(); });
@@ -54,6 +58,10 @@ function demoSource() {
     open: function () { ready(); return Promise.resolve(); },
     warm: function () {},
     close: function () {},
+    past: function (since) {
+      var all = family.data.purchases;
+      return Promise.resolve(Object.keys(all).map(function (id) { return all[id]; }).filter(function (p) { return p.at >= since; }));
+    },
     send: function () {
       return lsSet(KEY_DEMO, JSON.stringify(family.data)) ? Promise.resolve() : Promise.reject(new Error("storage is full"));
     }
@@ -126,6 +134,9 @@ function cloudSource(config) {
       });
     },
     close: function () { stop(); if (auth) fb.signOut(auth); },
+    past: function (since) {
+      return fb.getDocs(fb.query(fb.collection(db, "families", "home", "purchases"), fb.where("at", ">=", since))).then(function (s) { return s.docs.map(function (d) { return d.data(); }); });
+    },
     send: function (ops) {
       var parts = [];
       for (var i = 0; i < ops.length; i += 400) parts.push(ops.slice(i, i + 400)); /* a batch holds 500 */

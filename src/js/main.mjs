@@ -11,8 +11,9 @@ import { wireForms } from "./forms.mjs";
 import { checkActions, checkHead, drawCheck, focusField, wireCheck } from "./screens/check.mjs";
 import { drawProducts, productActions, productsHead, redrawResults, rememberList, wireProducts } from "./screens/products.mjs";
 import { drawLists, dropList, listsActions, listsHead } from "./screens/lists.mjs";
-import { drawList, dropItem, listActions, listFoot, listHead, removeItem, wireList } from "./screens/list.mjs";
+import { drawList, listActions, listFoot, listHead, removeItem, wireList } from "./screens/list.mjs";
 import { addActions, addHead, drawAdd, redrawAdd, wireAdd } from "./screens/additem.mjs";
+import { drawPast, pastActions, pastHead } from "./screens/past.mjs";
 import { drawEdit, dropDept, editActions, editFoot, editHead, wireEdit } from "./screens/editlist.mjs";
 import { drawSettings, settingsActions, settingsHead, wireSettings } from "./screens/settings.mjs";
 import { runSelfTest } from "./selftest.mjs";
@@ -23,17 +24,18 @@ registerScreen("products", drawProducts, { head: productsHead, quiet: redrawResu
 registerScreen("list", drawList, { head: listHead, foot: listFoot, bare: true });
 registerScreen("add", drawAdd, { head: addHead, bare: true, quiet: redrawAdd });
 registerScreen("edit", drawEdit, { head: editHead, foot: editFoot, bare: true, quiet: function () {} });
+registerScreen("past", drawPast, { head: pastHead, bare: true });
 registerScreen("data", drawSettings, { head: settingsHead });
 
 /* every button names its action in data-act */
-var actions = Object.assign({ "shop-pick": function () { pickShop(); } }, checkActions, productActions, listsActions, listActions, addActions, editActions, settingsActions);
-/* Someone using the lists wants them back on the next opening, not a tap away. */
+var actions = Object.assign({ "shop-pick": function () { pickShop(); } }, checkActions, productActions, listsActions, listActions, addActions, pastActions, editActions, settingsActions);
+/* The app opens on the lists; on the list itself, for someone who was in one. */
 var KEY_LAST = "familyLists.lastScreen";
 function show(address) {
   setScreen(address);
   if (view.screen === "list") rememberList(view.arg);
   if (view.screen === "add") document.getElementById("addQ") && document.getElementById("addQ").focus();
-  if (/^(compare|stores|list)$/.test(view.screen)) lsSet(KEY_LAST, view.address);
+  if (/^(stores|list)$/.test(view.screen)) lsSet(KEY_LAST, view.address);
 }
 document.addEventListener("click", function (ev) {
   var b = ev.target.closest("[data-screen], [data-pick], [data-act]");
@@ -51,7 +53,7 @@ wireGestures({
   remove: removeItem,
   move: function (from, to, after) {
     var kind = from.split("|")[0], id = from.slice(kind.length + 1);
-    if (kind === "item") dropItem(id, to, after); else (kind === "list" ? dropList : dropDept)(id, to.slice(kind.length + 1), after);
+    (kind === "list" ? dropList : dropDept)(id, to.slice(kind.length + 1), after);
   },
   settled: function () { if (late) { late = false; redrawShared(); } }
 });

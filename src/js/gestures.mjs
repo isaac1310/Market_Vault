@@ -1,5 +1,5 @@
-/* Two finger gestures on the lists: a row that swipes away, and a handle that
-   drags. Marked in the HTML with data-swipe="id", and with data-key="kind|id"
+/* Two finger gestures on the lists: a product that swipes away, and a handle that
+   drags a list or a department. Marked in the HTML with data-swipe="id", and with data-key="kind|id"
    around a [data-grip]. Neither redraws anything while the finger is down. */
 import { el } from "./ui.mjs";
 
@@ -68,6 +68,10 @@ function startDrag(ev, grip) {
   drag = { key: row.dataset.key, row: row, ghost: ghost, pointer: ev.pointerId, x: ev.clientX, y: ev.clientY, over: null, after: false, timer: setInterval(edge, 30) };
   ghost.style.right = (document.documentElement.clientWidth - box.right + 8) + "px";
   row.classList.add("is-dragged");
+  /* whole departments move: fold them to their names so all fit on the screen,
+     and keep the one being held under the finger */
+  document.body.classList.add("is-sorting");
+  window.scrollBy(0, row.getBoundingClientRect().top - box.top);
   try { grip.setPointerCapture(ev.pointerId); } catch (e) { /* the finger already left */ }
   aim();
 }
@@ -76,10 +80,10 @@ function aim() {
   var at = document.elementFromPoint(drag.x, drag.y), row = at && at.closest("[data-key]"), kind = kindOf(drag.key);
   if (row) {
     var other = kindOf(row.dataset.key), box = row.getBoundingClientRect();
-    if (other === kind || (kind === "item" && other === "head")) {
+    if (other === kind) {
       clearMark();
-      drag.over = row; drag.after = other !== "head" && drag.y > box.top + box.height / 2;
-      if (row !== drag.row) row.classList.add(drag.after || other === "head" ? "mark-after" : "mark-before");
+      drag.over = row; drag.after = drag.y > box.top + box.height / 2;
+      if (row !== drag.row) row.classList.add(drag.after ? "mark-after" : "mark-before");
     }
   }
 }
@@ -92,7 +96,7 @@ function edge() {
 }
 function endDrag(move) {
   var d = drag, to = d.over && d.over !== d.row ? d.over.dataset.key : "";
-  clearInterval(d.timer); clearMark(); d.ghost.remove(); d.row.classList.remove("is-dragged");
+  clearInterval(d.timer); clearMark(); document.body.classList.remove("is-sorting"); d.ghost.remove(); d.row.classList.remove("is-dragged");
   drag = null;
   if (move && to) move(d.key, to, d.after);
   settled();

@@ -8,11 +8,11 @@ import { priceVerdict, rankEntries, trendOf } from "../pricing.mjs";
 import { storeStats } from "../basket.mjs";
 import { deptFor } from "../departments.mjs";
 import { addOps, allLists, family, itemId, removeOps } from "../family.mjs";
-import { ask, change, commit, el, icon, openSheet, render, setScreen, titleBar } from "../ui.mjs";
+import { ask, brandBar, change, commit, el, icon, openSheet, render, setScreen } from "../ui.mjs";
 import { openEntry, openPaste, openProduct } from "../forms.mjs";
 import { segments } from "./lists.mjs";
 
-export function productsHead() { return titleBar("קניות") + segments("products"); }
+export function productsHead() { return '<div class="bar bar--title">' + brandBar() + "</div>" + segments("products"); }
 /* the list the plus buttons fill: the one opened last, else the first */
 var lastList = "";
 export function rememberList(id) { lastList = id; }

@@ -3,11 +3,11 @@ import { esc } from "../format.mjs";
 import { store } from "../store.mjs";
 import { neededProducts } from "../basket.mjs";
 import { deptFor, listIcon } from "../departments.mjs";
-import { addOps, allLists, applyOps, family, itemsIn, members, moveListOps, nameOf } from "../family.mjs";
+import { addManyOps, allLists, family, itemsIn, members, moveListOps, nameOf } from "../family.mjs";
 import { leaveFamily, openDemo, reconnect, signIn, warmUp } from "../sync.mjs";
 import { OFFER_DEMO } from "../config.mjs";
 import { bagArt } from "../bag.mjs";
-import { change, commit, drawing, el, icon, openSheet, setScreen } from "../ui.mjs";
+import { brandBar, change, commit, drawing, el, icon, openSheet, setScreen } from "../ui.mjs";
 
 export function segments(on) {
   function seg(id, label) { return '<button type="button" data-screen="' + id + '" aria-pressed="' + (on === id) + '">' + label + "</button>"; }
@@ -35,8 +35,8 @@ export function familyNotice() {
 
 export function listsHead() {
   var ready = family.status === "ready", faces = ready ? members().slice(0, 4) : [];
-  if (!ready) return '<div class="bar bar--title"><h1>קניות</h1></div>' + segments("stores");
-  return '<div class="hero"><div><h1>קניות</h1><div class="faces"><span aria-hidden="true">' + faces.map(function (m) { return "<i>" + esc(nameOf(m).charAt(0).toUpperCase()) + "</i>"; }).join("") + "</span><small>" +
+  if (!ready) return '<div class="bar bar--title">' + brandBar() + "</div>" + segments("stores");
+  return '<div class="hero"><div>' + brandBar() + '<div class="faces"><span aria-hidden="true">' + faces.map(function (m) { return "<i>" + esc(nameOf(m).charAt(0).toUpperCase()) + "</i>"; }).join("") + "</span><small>" +
     (family.kind === "demo" ? "נתוני בדיקה" : members().length > 1 ? "משותף למשפחה" : "רק אצלכם בינתיים") + "</small></div></div>" + bagArt("bag--hero") + "</div>" + segments("stores");
 }
 export function drawLists() {
@@ -58,8 +58,7 @@ export function gripBtn(id, label) {
 
 /* what was marked with the cart button before the lists were shared */
 function moveOldList(listId) {
-  var next = JSON.parse(JSON.stringify(family.data)), ops = [];
-  neededProducts().forEach(function (p) { var more = addOps(next, listId, { name: p.name, cat: deptFor(p.name, p.category) }, family.me); applyOps(next, more); ops = ops.concat(more); });
+  var ops = addManyOps(family.data, listId, neededProducts().map(function (p) { return { name: p.name, cat: deptFor(p.name, p.category) }; }), family.me, Date.now());
   if (ops.length && !change("", ops)) return;
   commit("", function () { store.state.products.forEach(function (p) { p.needed = false; }); });
   setScreen("list/" + listId);

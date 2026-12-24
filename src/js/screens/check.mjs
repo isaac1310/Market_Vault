@@ -1,4 +1,4 @@
-/* Home. Standing at the shelf, one hand free: is this a good price?
+/* Standing at the shelf, one hand free: is this a good price?
    The shop is remembered and the pack is filled in from last time, so the usual
    check is: pick the product, type the price, read one word. */
 import { BASES, UNITS, basisOf } from "../units.mjs";
@@ -7,9 +7,7 @@ import { currentShop } from "../store.mjs";
 import { applyPerKilo, categoriesBySize, findProduct, perKiloEntries } from "../catalog.mjs";
 import { adoptBasis, checkPrice, usualPack } from "../pricing.mjs";
 import { OFFER_NAMES, basisForDim, blankOffer, calcVerdict, clearCompare, compare, matchingEntry, offerLabel, readOffer, saveCompare, setOfferUnit, startOffer, untouched } from "../compare.mjs";
-import { APP_NAME } from "../version.mjs";
-import { brandMark } from "../bag.mjs";
-import { commit, el, icon, openSheet, render, shopChip } from "../ui.mjs";
+import { commit, el, icon, openSheet, render, shopChip, titleBar } from "../ui.mjs";
 import { likelyProducts, pickProduct, pickShop } from "../pickers.mjs";
 import { openProductSheet } from "./products.mjs";
 
@@ -33,8 +31,7 @@ function chosen(v) {
   return v.kind === "ok" || v.kind === "tie" ? v.best : null;
 }
 
-/* the app opens here, so this header carries its name; the tab says בדיקה */
-export function checkHead() { return '<div class="bar bar--title"><div class="brand">' + brandMark() + '<h1 dir="ltr">' + APP_NAME + "</h1></div>" + shopChip() + "</div>"; }
+export function checkHead() { return titleBar("בדיקה", shopChip()); }
 export function drawCheck() {
   var v = calcVerdict(), p = product(), many = compare.count > 1, html = "";
   html += '<div class="check' + (many ? " many" : "") + '"><div id="answer" aria-live="polite" style="display:contents">' + answerHtml(v) + "</div>";

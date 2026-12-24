@@ -13,7 +13,9 @@ No framework and no build dependencies. Prices live in the browser's
 `localStorage` on one device and are never uploaded. The lists live in Firebase
 (Firestore, Google sign-in); nothing of it loads until someone opens the lists.
 
-## The home screen — בדיקה
+The app opens on the family's lists.
+
+## The price check — בדיקה
 
 - The shop is remembered until you change it.
 - Likely products for that shop are one tap away; choosing one fills in the pack
@@ -31,14 +33,17 @@ No framework and no build dependencies. Prices live in the browser's
 
 History, the family's lists and data tidying live on the other tabs.
 
-## The family's lists — קניות
+## The family's lists — קניות, the first page
 
 - Two halves: **רשימות** (shared) and **כל המוצרים** (this phone's prices).
-- One list screen, no shopping mode: a tap puts a product in the cart, a second
-  tap takes it out. Four hours later it moves to "קניתם בעבר" by itself, where
-  one tap puts it back on the list. Nothing is ever "finished".
-- Swipe a row either way to remove it, drag the handle to reorder it or move it
-  to another department, tap the quantity to edit. Every one of these can be undone.
+- One list screen, no shopping mode: a tap puts a product in the cart. The
+  "בעגלה" button beside the add button opens what was ticked, last one first,
+  and one tap puts it back. Four hours after a tick it moves to "קניתם בעבר" by itself, where
+  one tap puts it back on the list. "קניות קודמות", at the end of a list, shows past
+  shops by date and puts back a product or a whole shop. Nothing is ever "finished".
+- Swipe a product either way to remove it, tap its quantity to edit it or change
+  its department. Dragging moves whole departments (and whole lists), never
+  single products: they fold to their names while one is held.
 - Undo writes the opposite of its own change only, so it never overwrites what
   someone else did in the meantime. An item's id is made from its name, so two
   phones adding the same product at once add it once.
@@ -52,8 +57,9 @@ is decided by `firestore.rules`, which is pasted by hand into the console with
 Authentication → Settings → Authorized domains.
 
 Everything sits under one document, `families/home` (`emails`, `names`), in
-`lists`, `items` and `purchases`. `purchases` is written on every tick for a
-history screen later on; nothing reads it yet.
+`lists`, `items` and `purchases`. `purchases` is written on every tick, one a day
+for each product, and read only when someone opens קניות קודמות (three months
+back), so it costs nothing day to day.
 
 `assets/firebase.js` is the vendored SDK (firebase 13.5.1). To rebuild it, bundle
 this with `esbuild --bundle --minify --format=esm --target=chrome100`:
@@ -61,7 +67,7 @@ this with `esbuild --bundle --minify --format=esm --target=chrome100`:
 ```js
 export { initializeApp } from "firebase/app";
 export { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, connectAuthEmulator } from "firebase/auth";
-export { initializeFirestore, memoryLocalCache, collection, doc, getDoc, setDoc, onSnapshot, writeBatch, deleteField, connectFirestoreEmulator } from "firebase/firestore";
+export { initializeFirestore, memoryLocalCache, collection, doc, getDoc, getDocs, query, where, setDoc, onSnapshot, writeBatch, deleteField, connectFirestoreEmulator } from "firebase/firestore";
 ```
 
 The basket comparison across shops (`basketRanking`, `bestSplit`) has no screen

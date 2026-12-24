@@ -10,7 +10,7 @@ import { adoptBasis, checkPrice, median, priceVerdict, rankEntries, trendOf, usu
 import { basketFor, basketRanking, bestSplit, storeStats } from "./basket.mjs";
 import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit, startOffer } from "./compare.mjs";
 import { parseProductPaste } from "./paste.mjs";
-import { CART_MS, addOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveItemOps, moveListOps, newListOps, readLists, stageOf, stepQty, suggest, tapOps, viewOf } from "./family.mjs";
+import { CART_MS, addManyOps, addOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, tapOps, viewOf } from "./family.mjs";
 import { DEPT_NAMES, deptFor, guessDept } from "./departments.mjs";
 
 export function snap(qty, size, unit, price, date, isSale) {
@@ -572,17 +572,6 @@ export function selfTests() {
     applyOps(d, back);
     return gone && JSON.stringify([d.lists.a, itemsIn(d, "a")]) === was;
   });
-  t("רשימה — גרירה לפני, אחרי ולמחלקה אחרת", function () {
-    var d = familyOf(["גזר", "בצל", "לימון", "חזה עוף"]), id = function (n) { return itemId("a", n); };
-    var order = function () { return viewOf(d, "a", NOW).need.map(function (x) { return x.name; }).join(); };
-    applyOps(d, moveItemOps(d, id("לימון"), id("גזר"), false, "", NOW));
-    var first = order() === "לימון,גזר,בצל,חזה עוף";
-    applyOps(d, moveItemOps(d, id("לימון"), id("בצל"), true, "", NOW));
-    var second = order() === "גזר,בצל,לימון,חזה עוף";
-    applyOps(d, moveItemOps(d, id("גזר"), "", false, "בשר ועוף", NOW));
-    var meat = viewOf(d, "a", NOW).groups[1];
-    return first && second && meat.dept === "בשר ועוף" && meat.items[0].name === "גזר" && moveItemOps(d, id("גזר"), id("גזר"), true, "", NOW).length === 0;
-  });
   t("רשימה — סדר הרשימות וסדר המחלקות", function () {
     var d = familyOf(["גזר", "חלב"]);
     applyOps(d, moveListOps(d, "b", "a", false));
@@ -605,6 +594,18 @@ export function selfTests() {
   t("מחלקה — ניחוש לפי השם, ולפי קטגוריית המחירים כשהיא מוכרת", function () {
     var want = { "אפונה קפואה": "קפואים", "מלפפון": "ירקות ופירות", "מלפפון חמוץ": "שימורים", "פילה טונה בשמן": "שימורים", "סבון כלים": "ניקיון ובית", "סבון גוף": "טואלטיקה", "מרכך כביסה": "כביסה", "חלב 3%": "מוצרי חלב", "דגני בוקר": "אחר", "משהו לא מוכר": "אחר" };
     return Object.keys(want).every(function (n) { return guessDept(n) === want[n]; }) && deptFor("אנטריקוט", "בשר") === "בשר ועוף" && deptFor("משהו", "דגים") === "דגים";
+  });
+  t("קניות קודמות — לפי יום, החדש קודם, ורק של הרשימה הזאת", function () {
+    var d = familyOf([]), buy = function (l, n, at) { return { list: l, name: n, cat: guessDept(n), qty: 1, unit: "יח׳", by: "me", at: at }; }, day = 86400000;
+    var s = shopsOf([buy("a", "חלב", NOW - 7 * day), buy("a", "גזר", NOW), buy("a", "לחם", NOW), buy("b", "שמפו", NOW)], d.lists.a, "a");
+    return s.length === 2 && s[0].items.map(function (x) { return x.name; }).join() === "גזר,לחם" && s[1].items[0].name === "חלב" && s[0].day > s[1].day;
+  });
+  t("קניות קודמות — החזרת קנייה שלמה מדלגת על מה שברשימה ועל מה שבעגלה עכשיו", function () {
+    var d = familyOf(["חלב", "לחם", "גזר"]), id = function (n) { return itemId("a", n); };
+    applyOps(d, tapOps(rowOf(d, id("לחם")), "me", NOW)); applyOps(d, tapOps(rowOf(d, id("גזר")), "me", NOW - 2 * CART_MS));
+    var ops = addManyOps(d, "a", [{ name: "חלב" }, { name: "לחם" }, { name: "גזר" }, { name: "ביצים", qty: 2 }, { name: "ביצים" }], "me", NOW);
+    applyOps(d, ops);
+    return ops.length === 2 && d.items[id("לחם")].boughtAt === NOW && d.items[id("גזר")].boughtAt === 0 && d.items[id("ביצים")].qty === 2;
   });
   t("ייבוא — רשימות מקובץ, עם כמות בסוגריים ומוצרים שכבר נקנו", function () {
     var file = JSON.stringify({ categories: [{ id: "c1", name: "Dairy" }], lists: [{ name: "סופר", items: [{ name: "חלב (2)", categoryId: "c1" }, { name: "לחם", crossedOff: true }] }] });

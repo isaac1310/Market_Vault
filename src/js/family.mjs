@@ -58,7 +58,7 @@ export function stepQty(item, dir) {
 /* ---------- changes ---------- */
 function lastPos(rows) { return rows.reduce(function (m, x) { return Math.max(m, x.pos); }, 0); }
 function dayOf(ms) { var d = new Date(ms); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
-/* kept for a purchase history later on; nothing shows it yet */
+/* one a day for each product: what "קניות קודמות" is made of */
 function purchase(item, by, at) {
   return { col: "purchases", id: item.id + "~" + dayOf(at), set: { list: item.list, name: item.name, cat: item.cat, qty: item.qty, unit: item.unit, by: by, at: at } };
 }
@@ -69,6 +69,25 @@ export function addOps(data, listId, product, me) {
     list: listId, name: product.name.trim().replace(/\s+/g, " "), cat: product.cat || guessDept(product.name), qty: product.qty || 1,
     unit: LIST_UNITS.indexOf(product.unit) < 0 ? LIST_UNITS[0] : product.unit, note: product.note || "", by: me,
     pos: lastPos(itemsIn(data, listId)) + 1, boughtAt: product.boughtAt || 0, boughtBy: "", times: product.times || 0 } }];
+}
+/* several at once. What is already on the list, or in the cart right now, stays
+   as it is. */
+export function addManyOps(data, listId, products, me, now) {
+  var next = { family: data.family, lists: data.lists, items: Object.assign({}, data.items) }, ops = [];
+  products.forEach(function (p) {
+    var was = next.items[itemId(listId, p.name)], more = was && stageOf(was, now) === "cart" ? [] : addOps(next, listId, p, me);
+    applyOps(next, more); ops = ops.concat(more);
+  });
+  return ops;
+}
+/* purchases of one list as shops: newest day first, in department order inside */
+export function shopsOf(purchases, list, listId) {
+  var days = {}, order = deptOrder(list);
+  purchases.forEach(function (p) { if (p.list === listId) { var d = dayOf(p.at); (days[d] = days[d] || { day: d, at: p.at, items: [] }).items.push(p); } });
+  return Object.keys(days).sort().reverse().map(function (d) {
+    days[d].items.sort(function (a, b) { return order.indexOf(a.cat) - order.indexOf(b.cat) || a.at - b.at; });
+    return days[d];
+  });
 }
 /* one tap: into the cart, back out of it, or back on the list from "bought before" */
 export function tapOps(item, me, now) {
@@ -100,17 +119,6 @@ export function moveListOps(data, id, refId, after) {
   var pos = placed(allLists(data), id, refId, after);
   return pos == null || id === refId ? [] : [{ col: "lists", id: id, patch: { pos: pos } }];
 }
-/* Next to another product, which may stand in another department; or, with
-   refId empty, to the top of a department. */
-export function moveItemOps(data, id, refId, after, dept, now) {
-  var item = data.items[id], ref = data.items[refId];
-  if (!item || id === refId || (refId && !ref)) return [];
-  var cat = ref ? ref.cat : dept, rows = itemsIn(data, item.list).filter(function (x) { return x.id === id || (x.cat === cat && stageOf(x, now) === "need"); });
-  if (!ref) { rows = rows.filter(function (x) { return x.id !== id; }); if (!rows.length) return [{ col: "items", id: id, patch: { cat: cat } }]; refId = rows[0].id; after = false; }
-  var patch = { pos: placed(rows, id, refId, after) };
-  if (cat !== item.cat) patch.cat = cat;
-  return [{ col: "items", id: id, patch: patch }];
-}
 export function moveDeptOps(data, listId, dept, ref, after) {
   if (dept === ref) return [];
   var order = deptOrder(data.lists[listId]).filter(function (d) { return d !== dept; });
@@ -129,7 +137,7 @@ export function membersOps(emails) { return [{ col: "family", id: "home", patch:
 export function applyOps(data, ops) {
   ops.forEach(function (o) {
     var docs = data[o.col];
-    if (!docs) return; /* purchases are only written */
+    if (!docs) return; /* purchases are fetched when asked for, not kept here */
     if (o.del) delete docs[o.id];
     else if (o.set) docs[o.id] = Object.assign({}, o.set);
     else if (docs[o.id]) docs[o.id] = Object.assign({}, docs[o.id], o.patch);

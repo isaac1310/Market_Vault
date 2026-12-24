@@ -37,6 +37,12 @@
   <div class="dlg__foot"><button type="button" class="btn btn--danger" data-act="item-remove">מחיקה</button><button class="btn btn--primary btn--grow">שמירה</button></div>
 </form></dialog>
 
+<dialog id="cartDlg" aria-labelledby="cartTitle">
+  <div class="dlg__head"><h2 id="cartTitle"></h2><button type="button" class="icon-btn" data-close aria-label="סגירה">✕</button></div>
+  <p class="hint dlg__note">לחיצה על מוצר מחזירה אותו לרשימה.</p>
+  <div class="dlg__scroll" id="cartBody"></div>
+</dialog>
+
 <dialog id="listsDlg" aria-labelledby="listsTitle">
   <div class="dlg__head"><h2 id="listsTitle">ייבוא מ-OurGroceries</h2><button type="button" class="icon-btn" data-close aria-label="סגירה">✕</button></div>
   <div class="dlg__scroll dlg__pad">
