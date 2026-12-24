@@ -6,8 +6,8 @@
 import { DEPT_NAMES, DEPTS, EXTRA_DEPTS, OTHER_DEPT, builtIn, commonProducts, deptArt, deptFor, isKnownDept, ownDeptFor } from "./departments.mjs";
 
 export var LIST_UNITS = ["יח׳", "ק״ג", "אריזות", "ליטר"];
-/* A ticked product stays "in the cart" this long, then becomes "bought before":
-   shopping has no finish step. */
+/* A ticked product stays "in the cart" until someone presses סיום קנייה, or this
+   long: nobody has to finish. */
 export var CART_MS = 4 * 3600 * 1000;
 
 export var family = {
@@ -149,6 +149,15 @@ export function tapOps(item, me, now) {
   if (stage === "past") return [{ col: "items", id: item.id, patch: { boughtAt: 0, boughtBy: "", by: me } }];
   var bought = purchase(item, item.boughtBy, at);
   return [{ col: "items", id: item.id, patch: { boughtAt: 0, boughtBy: "", times: Math.max(0, times - 1) } }, { col: "purchases", id: bought.id, del: true, was: bought.set }];
+}
+/* סיום קנייה: the cart empties into "bought before" now, for everyone. The ticks
+   move back in time, so phones that do not know this button see it too, also
+   when their clock is slow. The shop itself was written with each tick. */
+export function finishOps(data, listId, now) {
+  return viewOf(data, listId, now).cart.map(function (x) { return { col: "items", id: x.id, patch: { boughtAt: Math.min(x.boughtAt, now) - 2 * CART_MS } }; });
+}
+export function returnAllOps(data, listId, me, now) {
+  return viewOf(data, listId, now).cart.reduce(function (ops, x) { return ops.concat(tapOps(x, me, now)); }, []);
 }
 export function removeOps(item) { return [{ col: "items", id: item.id, del: true }]; }
 /* ---------- notes ----------

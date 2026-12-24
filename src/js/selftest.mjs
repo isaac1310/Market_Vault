@@ -10,7 +10,7 @@ import { adoptBasis, checkPrice, median, priceVerdict, rankEntries, trendOf, usu
 import { basketFor, basketRanking, bestSplit, storeStats } from "./basket.mjs";
 import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit, startOffer } from "./compare.mjs";
 import { parseProductPaste, pastePrompt } from "./paste.mjs";
-import { CART_MS, family, firstName, noteOf, removeOps, deptNames, deptsToAdd, knownDept, missingDepts, photosIn, removePhotoOps, setPhotoOps, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, tapOps, viewOf } from "./family.mjs";
+import { CART_MS, family, finishOps, firstName, returnAllOps, noteOf, removeOps, deptNames, deptsToAdd, knownDept, missingDepts, photosIn, removePhotoOps, setPhotoOps, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, tapOps, viewOf } from "./family.mjs";
 import { offersDemo } from "./config.mjs";
 import { listsBackup, readListsBackup, restorePlan } from "./backup.mjs";
 import { DEPT_NAMES, deptFor, guessDept, ownDeptFor } from "./departments.mjs";
@@ -653,6 +653,21 @@ export function selfTests() {
     var d = familyOf([]), buy = function (l, n, at) { return { list: l, name: n, cat: guessDept(n), qty: 1, unit: "יח׳", by: "me", at: at }; }, day = 86400000;
     var s = shopsOf(d, [buy("a", "חלב", NOW - 7 * day), buy("a", "גזר", NOW), buy("a", "לחם", NOW), buy("b", "שמפו", NOW)], "a");
     return s.length === 2 && s[0].items.map(function (x) { return x.name; }).join() === "גזר,לחם" && s[1].items[0].name === "חלב" && s[0].day > s[1].day;
+  });
+  t("סיום קנייה — העגלה מתרוקנת לקניתם בעבר, מה שלא נקנה נשאר, והביטול מחזיר", function () {
+    var d = familyOf(["חלב", "לחם", "גזר"]), id = function (n) { return itemId("a", n); }, slow = NOW - 5 * 60000;
+    applyOps(d, tapOps(rowOf(d, id("חלב")), "me", NOW - 60000)); applyOps(d, tapOps(rowOf(d, id("לחם")), "dana", NOW));
+    var was = JSON.stringify(d), ops = finishOps(d, "a", NOW), back = invertOps(d, ops); applyOps(d, ops);
+    var v = viewOf(d, "a", NOW), done = !v.cart.length && v.total === 1 && v.need[0].name === "גזר" && v.past.map(function (x) { return x.name; }).join() === "לחם,חלב" && v.past[0].times === 1 && !viewOf(d, "a", slow).cart.length;
+    applyOps(d, back);
+    return done && ops.every(function (o) { return o.col === "items"; }) && JSON.stringify(d) === was && !finishOps(familyOf(["חלב"]), "a", NOW).length;
+  });
+  t("עגלה — החזרת הכול לרשימה מוחקת גם את הקנייה שנרשמה, והביטול מחזיר", function () {
+    var d = familyOf(["חלב", "לחם", "גזר"]), id = function (n) { return itemId("a", n); };
+    applyOps(d, tapOps(rowOf(d, id("חלב")), "me", NOW)); applyOps(d, tapOps(rowOf(d, id("לחם")), "dana", NOW));
+    var was = JSON.stringify(d), ops = returnAllOps(d, "a", "me", NOW), back = invertOps(d, ops); applyOps(d, ops);
+    var v = viewOf(d, "a", NOW), ok = v.need.length === 3 && !v.cart.length && !v.past.length && ops.filter(function (o) { return o.col === "purchases" && o.del; }).length === 2 && !d.items[id("חלב")].times;
+    applyOps(d, back); return ok && JSON.stringify(d) === was && back.filter(function (o) { return o.col === "purchases" && o.set; }).length === 2;
   });
   t("קניות קודמות — החזרת קנייה שלמה מדלגת על מה שברשימה ועל מה שבעגלה עכשיו", function () {
     var d = familyOf(["חלב", "לחם", "גזר"]), id = function (n) { return itemId("a", n); };

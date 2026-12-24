@@ -231,6 +231,9 @@ button.row { cursor: pointer; }
 
 /* ---------- products ---------- */
 .search-row { display: flex; gap: 8px; }
+.search-row .search { flex: 1; min-width: 0; }
+.btn.btn--past { flex: none; flex-direction: column; justify-content: center; gap: 1px; min-height: 50px; padding: 4px 6px; border: 0; background: none; color: var(--accent); font-size: calc(12.5px * var(--text)); font-weight: 500; line-height: 1.2; }
+.btn--past svg { width: 22px; height: 22px; }
 .chips { display: flex; gap: 8px; overflow-x: auto; margin-inline: -14px; padding: 2px 14px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 22px; background: var(--card); color: var(--ink); font: inherit; font-size: calc(15px * var(--text)); cursor: pointer; }
@@ -304,7 +307,10 @@ button.item__main { cursor: pointer; }
 .qty span { min-width: 54px; min-height: 34px; padding: 0 10px; border-radius: 17px; background: var(--bg); display: flex; align-items: center; justify-content: center; gap: 5px; font-size: calc(15px * var(--text)); font-weight: 600; white-space: nowrap; }
 .qty svg { width: 13px; height: 13px; }
 .progress { padding: 0 20px 16px; display: grid; gap: 6px; font-size: calc(15px * var(--text)); }
-.progress > div:first-child { display: flex; justify-content: space-between; gap: 8px; }
+.progress__row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.progress__row > div { min-width: 0; }
+.progress__row span { display: block; }
+#head .btn--finish { flex: none; min-height: 44px; border: 0; border-radius: 22px; background: var(--card); color: var(--accent); }
 .progress b { font-weight: 600; }
 .progress span { color: var(--head-muted); }
 .progress__track { height: 10px; border-radius: 6px; background: var(--track); overflow: hidden; }
@@ -342,6 +348,7 @@ button.item__main { cursor: pointer; }
 .bag--mid { width: 190px; }
 .bag--big { width: min(270px, 70vw); }
 .empty .btn--full { max-width: 420px; }
+@media (max-height: 700px) { .on-list .empty { padding-top: 14px; } .on-list .bag--mid { height: 96px; width: auto; } }
 .welcome h2 { font-size: calc(26px * var(--text)); }
 
 /* ---------- dialogs ---------- */

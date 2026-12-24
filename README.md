@@ -39,12 +39,14 @@ History, the family's lists and data tidying live on the other tabs.
 
 ## The family's lists — קניות, the first page
 
-- Two halves: **רשימות** (shared) and **כל המוצרים** (this phone's prices).
+- Two halves: **רשימות** (shared) and **כל המוצרים** (every product, with this phone's prices).
 - One list screen, no shopping mode: a tap puts a product in the cart. The
   "בעגלה" button beside the add button opens what was ticked, last one first,
-  and one tap puts it back. Four hours after a tick it moves to "קניתם בעבר" by itself, where
-  one tap puts it back on the list. "קניות קודמות", at the end of a list, shows past
-  shops by date and puts back a product or a whole shop. Nothing is ever "finished".
+  and one tap puts it back, or all of it. "סיום קנייה" moves what was ticked to
+  "קניתם בעבר" for everyone and leaves the rest on the list; a tick nobody
+  finished moves there by itself after four hours. "קניות קודמות", beside the
+  search on top of a list, shows past shops by date and puts back a product or a
+  whole shop.
 - The search on top of a list finds any product the family knows, by any words of
   its name or by its note, and one tap adds it; Enter adds what was typed.
 - A new list is one tap on a shop, or a name for anything else. The bin beside

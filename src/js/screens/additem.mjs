@@ -9,7 +9,7 @@ import { view } from "../catalog.mjs";
 import { backBar, change, drawing, el, goBack, icon, render, thumbImg } from "../ui.mjs";
 import { drawPhotoField } from "./photos.mjs";
 import { familyNotice } from "./lists.mjs";
-import { drawList, goneHtml, itemById, listFoot, listHead, listHere, openItem } from "./list.mjs";
+import { drawList, goneHtml, itemById, listFoot, listHead, listHere, openItem, pastBtn } from "./list.mjs";
 
 var query = "", shownFor = "", found = [];
 var calm = [], added = []; /* the suggestions before typing keep their places while products are tapped; what went in since the screen opened */
@@ -26,7 +26,7 @@ export function drawAdd() {
 export function drawListScreen() {
   if (!listHere()) return drawList();
   start();
-  return searchBox("חיפוש מוצר להוספה") + '<div id="addResults">' + (query.trim() ? resultsHtml() : drawList()) + "</div>";
+  return '<div class="search-row">' + searchBox("חיפוש והוספה") + pastBtn() + '</div><div id="addResults">' + (query.trim() ? resultsHtml() : drawList()) + "</div>";
 }
 export function redrawListScreen() {
   /* while someone is typing the field itself must stay, or the keyboard jumps */

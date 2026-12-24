@@ -10,7 +10,8 @@ The logic suite covers the data. These need a person and a phone.
 4. Swipe a row left and right; a short swipe springs back. Scrolling never swipes.
 5. Drag a department by its handle: they fold to their names, and its products move with it.
 5b. Tick three products, open בעגלה, put two back without closing it.
-5c. At the end of a list open קניות קודמות: put back one product, then a whole shop, then undo.
+5c. Beside the search on top of a list open קניות קודמות: put back one product, then a whole shop, then undo.
+5b2. Tick a few and press סיום קנייה: the cart is empty on both phones and the rest is still on the list. Undo, then try החזרת הכול לרשימה in the cart. Tick everything: one big סיום קנייה.
 5d. Add four products in a row, two by tapping and two by typing: the keyboard stays open.
 5e. Leave a list open for a few minutes: the screen stays on. On the lists page it dims as usual.
 5f. Set the text to גדול מאוד and go through a list, adding, and the settings.

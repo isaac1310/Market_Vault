@@ -1,8 +1,8 @@
 /* One list, at home and in the shop alike. A tap puts a product in the cart, a
-   second one in the cart sheet takes it out; there is no shopping mode and
-   nothing to finish. */
+   second one in the cart sheet takes it out; there is no shopping mode. One
+   button ends the shop and clears the cart, and it clears by itself too. */
 import { esc } from "../format.mjs";
-import { LIST_UNITS, amountText, artOf, copiesOf, deleteListOps, editOps, family, itemId, itemsIn, nameKey, nameOf, noteOf, notesOf, removeOps, stepQty, tapOps, viewOf } from "../family.mjs";
+import { LIST_UNITS, amountText, artOf, copiesOf, deleteListOps, editOps, family, finishOps, itemId, itemsIn, nameKey, nameOf, noteOf, notesOf, removeOps, returnAllOps, stepQty, tapOps, viewOf } from "../family.mjs";
 import { productNameTaken, view } from "../catalog.mjs";
 import { store } from "../store.mjs";
 import { NEW_DEPT, fillDepts } from "../pickers.mjs";
@@ -24,25 +24,26 @@ export function listHead() {
   var v = viewOf(family.data, view.arg, Date.now()), left = v.need.length;
   return backBar(esc(l.name), "", "list-back",
       '<button type="button" class="icon-btn" data-screen="compare" aria-label="בדיקת מחיר">' + icon("compare") + '</button><button type="button" class="icon-btn" id="listDelete" data-act="list-delete" aria-label="מחיקת הרשימה"' + (family.online ? "" : " disabled") + ">" + icon("bin") + '</button><button type="button" class="btn btn--head" data-screen="edit/' + view.arg + '">עריכה</button>') +
-    (v.cart.length ? '<div class="progress"><div><b class="num">' + v.cart.length + " מתוך " + v.total + " בעגלה, " + v.pct + "%</b><span>" + (!left ? "הכול בעגלה" : left === 1 ? "נשאר מוצר אחד" : "נשארו " + left + " מוצרים") +
-      '</span></div><div class="progress__track" role="progressbar" aria-label="התקדמות הקנייה" aria-valuenow="' + v.pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + v.pct + '%"></i></div></div>' : "");
+    (v.cart.length ? '<div class="progress"><div class="progress__row"><div><b class="num">' + v.cart.length + " מתוך " + v.total + " בעגלה, " + v.pct + "%</b><span>" + (!left ? "הכול בעגלה" : left === 1 ? "נשאר מוצר אחד" : "נשארו " + left + " מוצרים") +
+      "</span></div>" + (left ? finishBtn("btn--finish") : "") + '</div><div class="progress__track" role="progressbar" aria-label="התקדמות הקנייה" aria-valuenow="' + v.pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + v.pct + '%"></i></div></div>' : "");
 }
 export function drawList() {
   var l = listHere();
   if (!l) return goneHtml();
   var v = viewOf(family.data, view.arg, Date.now()), past = allPast === view.arg ? v.past : v.past.slice(0, PAST_SHOWN), html = familyNotice(), notes = notesOf(family.data);
-  if (!v.need.length) html += '<div class="empty">' + bagArt("bag--mid") + "<h2>" + (v.cart.length ? "הכול בעגלה" : "אין מה לקנות כרגע") + "</h2><p>" + (v.cart.length ? "אין צורך לסיים. הרשימה נשמרת לבד." : "מוסיפים מוצר בכפתור למטה.") + "</p></div>";
+  if (!v.need.length) html += '<div class="empty">' + bagArt("bag--mid") + "<h2>" + (v.cart.length ? "הכול בעגלה" : "אין מה לקנות כרגע") + "</h2>" + (v.cart.length ? finishBtn("btn--primary btn--full") : "") + "<p>" + (v.cart.length ? "הסיום מפנה את הרשימה לקנייה הבאה. מה שקניתם נשמר בקניות קודמות." : "מוסיפים מוצר בכפתור למטה.") + "</p></div>";
   html += v.groups.map(function (g) {
     return '<section class="card card--list card--dept" data-key="dept|' + esc(g.dept) + '"><div class="dept">' + drawing(artOf(g.dept)) + "<h2>" + esc(g.dept) + "</h2>" + gripBtn("dept_" + g.dept, g.dept) + "</div>" + g.items.map(function (x) { return needRow(x, noteOf(family.data, x.id, notes)); }).join("") + "</section>";
   }).join("");
   if (v.past.length) html += '<section class="card card--list"><div class="dept"><h2>קניתם בעבר</h2><small>לחיצה מחזירה לרשימה</small></div>' + past.map(function (x) {
     return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', החזרה לרשימה"><span class="dot dot--add">' + icon("plus") + '</span><span class="item__text">' + esc(x.name) + "</span></button>" + photoBtn(x));
   }).join("") + (past.length < v.past.length ? '<button type="button" class="btn btn--text btn--full" data-act="past-all">עוד ' + (v.past.length - past.length) + "</button>" : "") + "</section>";
-  html += '<button type="button" class="btn btn--text btn--full" id="openPast" data-act="past-open">' + icon("history") + "קניות קודמות, לפי תאריך</button>";
   if (el("itemDlg").open) drawPhotoField();
   if (el("cartDlg").open) drawCart(); /* someone else may be ticking too */
   return html;
 }
+function finishBtn(kind) { return '<button type="button" class="btn ' + kind + '" id="finish" data-act="cart-finish"' + (family.online ? "" : " disabled") + ">סיום קנייה</button>"; }
+export function pastBtn() { return '<button type="button" class="btn btn--past" id="openPast" data-act="past-open">' + icon("history") + "<span>קניות קודמות</span></button>"; }
 function slideRow(x, inside) {
   return '<div class="item"><div class="item__bin" aria-hidden="true">' + icon("bin") + '<span>מחיקה</span></div><div class="item__slide" data-swipe="' + esc(x.id) + '">' + inside + "</div></div>";
 }
@@ -109,6 +110,11 @@ function saveItem() {
 export var listActions = {
   "cart-open": function () { drawCart(); openDialog(el("cartDlg")); },
   "cart-back": function (d) { var x = itemById(d.i); if (x && x.boughtAt) change("", tapOps(x, family.me, Date.now())); },
+  "cart-all-back": function () { var ops = returnAllOps(family.data, view.arg, family.me, Date.now()); change("כל העגלה חזרה לרשימה", ops); },
+  "cart-finish": function () {
+    var ops = finishOps(family.data, view.arg, Date.now()), n = ops.length;
+    if (change("הקנייה הסתיימה: " + (n === 1 ? "מוצר אחד" : n + " מוצרים"), ops)) window.scrollTo(0, 0);
+  },
   "list-back": function () { goBack("stores"); },
   "list-delete": function () { deleteList(function () { goBack("stores"); }); },
   "item-tap": function (d) {
