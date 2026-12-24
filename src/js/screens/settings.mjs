@@ -5,7 +5,7 @@ import { ageLabel, esc, shortDate, todayISO } from "../format.mjs";
 import { SCHEMA_VERSION, mergeInto, normalizeState, validateImport } from "../schema.mjs";
 import { KEY_BACKUP, backupOverdue, currentShop, lastExportDate, lsGet, lsSet, markExported, setCurrentShop, store } from "../store.mjs";
 import { applyPerKilo, categories, categoryCounts, categoryExists, incompleteEntries, perKiloEntries, storeCounts, storeExists, storeKey, storeNames, view } from "../catalog.mjs";
-import { family, importOps, members, membersOps, nameOf, ownDepts, readLists } from "../family.mjs";
+import { family, importOps, members, membersOps, missingDepts, nameOf, ownDepts, readLists } from "../family.mjs";
 import { ask, askChoice, change, closeDialog, commit, el, icon, openDialog, openSheet, promptText, render, say, setScreen, titleBar } from "../ui.mjs";
 import { TEXT_SIZES, setTextSize, textSize } from "../phone.mjs";
 import { newCategory, newShop } from "../pickers.mjs";
@@ -38,8 +38,9 @@ function openListsIn() { incoming = []; el("listsText").value = ""; previewLists
 function previewLists() {
   var text = el("listsText").value;
   incoming = text.trim() ? readLists(text, "OurGroceries") : [];
-  var n = incoming.reduce(function (s, l) { return s + l.items.length; }, 0);
-  el("listsPreview").innerHTML = incoming.length ? "<h3>" + n + " מוצרים</h3>" + incoming.map(function (l) { return '<div class="row"><span class="row__text">' + esc(l.name) + '</span><span class="hint num">' + l.items.length + "</span></div>"; }).join("") : text.trim() ? '<p class="err">לא מצאנו כאן רשימות.</p>' : "";
+  var fresh = missingDepts(family.data, incoming), n = incoming.reduce(function (s, l) { return s + l.items.length; }, 0);
+  el("listsPreview").innerHTML = incoming.length ? "<h3>" + n + " מוצרים</h3>" + incoming.map(function (l) { return '<div class="row"><span class="row__text">' + esc(l.name) + '</span><span class="hint num">' + l.items.length + "</span></div>"; }).join("") +
+    (fresh.length ? '<p class="hint">' + (fresh.length === 1 ? "תיווצר גם מחלקה חדשה: " : "ייווצרו גם מחלקות חדשות: ") + esc(fresh.join(", ")) + "</p>" : "") : text.trim() ? '<p class="err">לא מצאנו כאן רשימות.</p>' : "";
   el("listsApply").disabled = !n;
 }
 function applyListsIn() {

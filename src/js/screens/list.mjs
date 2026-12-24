@@ -5,8 +5,9 @@ import { esc } from "../format.mjs";
 import { deptArt } from "../departments.mjs";
 import { LIST_UNITS, amountText, deptNames, editOps, family, itemId, knownDept, nameOf, removeOps, stepQty, tapOps, viewOf } from "../family.mjs";
 import { view } from "../catalog.mjs";
-import { backBar, change, closeDialog, drawing, el, goBack, icon, openDialog, render, toast } from "../ui.mjs";
+import { backBar, change, closeDialog, drawing, el, goBack, icon, openDialog, render, thumbImg, toast } from "../ui.mjs";
 import { bagArt } from "../bag.mjs";
+import { drawPhotoField, openPhotoField } from "./photos.mjs";
 import { familyGate, familyNotice, gripBtn } from "./lists.mjs";
 
 export var NEW_DEPT = "+";
@@ -35,19 +36,24 @@ export function drawList() {
     return '<section class="card card--list card--dept" data-key="dept|' + esc(g.dept) + '"><div class="dept">' + drawing(deptArt(g.dept)) + "<h2>" + esc(g.dept) + "</h2>" + gripBtn("dept_" + g.dept, g.dept) + "</div>" + g.items.map(needRow).join("") + "</section>";
   }).join("");
   if (v.past.length) html += '<section class="card card--list"><div class="dept"><h2>קניתם בעבר</h2><small>לחיצה מחזירה לרשימה</small></div>' + past.map(function (x) {
-    return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', החזרה לרשימה"><span class="dot dot--add">' + icon("plus") + '</span><span class="item__text">' + esc(x.name) + "</span></button>");
+    return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', החזרה לרשימה"><span class="dot dot--add">' + icon("plus") + '</span><span class="item__text">' + esc(x.name) + "</span></button>" + photoBtn(x));
   }).join("") + (past.length < v.past.length ? '<button type="button" class="btn btn--text btn--full" data-act="past-all">עוד ' + (v.past.length - past.length) + "</button>" : "") + "</section>";
   html += '<button type="button" class="btn btn--text btn--full" id="openPast" data-act="past-open">' + icon("history") + "קניות קודמות, לפי תאריך</button>";
+  if (el("itemDlg").open) drawPhotoField();
   if (el("cartDlg").open) drawCart(); /* someone else may be ticking too */
   return html;
 }
 function slideRow(x, inside) {
   return '<div class="item"><div class="item__bin" aria-hidden="true">' + icon("bin") + '<span>מחיקה</span></div><div class="item__slide" data-swipe="' + esc(x.id) + '">' + inside + "</div></div>";
 }
+function photoBtn(x) {
+  var pic = thumbImg(x.thumb);
+  return pic ? '<button type="button" class="photo-btn" id="photo_' + esc(x.id) + '" data-act="photo-open" data-i="' + esc(x.id) + '" aria-label="תמונה של ' + esc(x.name) + '">' + pic + "</button>" : "";
+}
 function needRow(x) {
   var other = x.by !== family.me;
   return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', סימון שנקנה"><span class="dot"></span><span class="item__text">' + esc(x.name) + (x.note ? "<small>" + esc(x.note) + "</small>" : "") + "</span>" +
-    (other ? '<span class="face" role="img" aria-label="נוסף על ידי ' + esc(nameOf(x.by)) + '">' + esc(nameOf(x.by).charAt(0).toUpperCase()) + "</span>" : "") + "</button>" +
+    (other ? '<span class="face" role="img" aria-label="נוסף על ידי ' + esc(nameOf(x.by)) + '">' + esc(nameOf(x.by).charAt(0).toUpperCase()) + "</span>" : "") + "</button>" + photoBtn(x) +
     '<button type="button" class="qty" id="qty_' + esc(x.id) + '" data-act="item-edit" data-i="' + esc(x.id) + '" aria-label="עריכת ' + esc(x.name) + ", " + esc(amountText(x)) + '"><span class="num">' + esc(amountText(x)) + icon("down") + "</span></button>");
 }
 export function listFoot() {
@@ -80,6 +86,7 @@ export function openItem(x) {
   el("iUnit").innerHTML = LIST_UNITS.map(function (u) { return "<option>" + u + "</option>"; }).join(""); el("iUnit").value = x.unit;
   fillDepts(x.cat);
   drawQty();
+  openPhotoField(x.id);
   openDialog(el("itemDlg"), saveItem); /* closing keeps what was changed: there is nothing to confirm */
 }
 export function fillDepts(chosen) {

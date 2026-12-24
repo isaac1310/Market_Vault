@@ -3,7 +3,7 @@
    can change different things in one list at the same moment, and undoing a
    change puts back only what that change touched:
      { col, id, set: {whole document} } | { col, id, patch: {fields} } | { col, id, del: true } */
-import { DEPT_NAMES, DEPTS, OTHER_DEPT, commonProducts, deptFor, ownDeptFor } from "./departments.mjs";
+import { DEPT_NAMES, DEPTS, OTHER_DEPT, builtIn, commonProducts, deptFor, ownDeptFor } from "./departments.mjs";
 
 export var LIST_UNITS = ["יח׳", "ק״ג", "אריזות", "ליטר"];
 /* A ticked product stays "in the cart" this long, then becomes "bought before":
@@ -84,7 +84,7 @@ export function addOps(data, listId, product, me) {
   return [{ col: "items", id: id, set: {
     list: listId, name: product.name.trim().replace(/\s+/g, " "), cat: product.cat && knownDept(data, product.cat) === product.cat ? product.cat : deptOf(data, product.name), qty: product.qty || 1,
     unit: LIST_UNITS.indexOf(product.unit) < 0 ? LIST_UNITS[0] : product.unit, note: product.note || "", by: me,
-    pos: lastPos(itemsIn(data, listId)) + 1, boughtAt: product.boughtAt || 0, boughtBy: "", times: product.times || 0 } }];
+    pos: lastPos(itemsIn(data, listId)) + 1, boughtAt: product.boughtAt || 0, boughtBy: "", times: product.times || 0, photo: product.photo || "", thumb: product.photo ? product.thumb : "" } }];
 }
 /* several at once. What is already on the list, or in the cart right now, stays
    as it is. */
@@ -150,10 +150,11 @@ export function deleteListOps(data, listId) {
 }
 function ownDeptsOp(names) { return { col: "family", id: "home", patch: { depts: names } }; }
 function withDepts(data, names) { return { family: { home: Object.assign({}, data.family.home, { depts: names }) } }; }
-/* products waiting in "אחר" that the new department knows move into it */
+/* products the new department knows move into it, unless someone has put them
+   where the app would not have */
 export function addDeptOps(data, name) {
   var names = ownDepts(data).concat(name), next = withDepts(data, names);
-  return [ownDeptsOp(names)].concat(rowsOf(data.items).filter(function (x) { return knownDept(data, x.cat) === OTHER_DEPT && deptOf(next, x.name) === name; })
+  return [ownDeptsOp(names)].concat(rowsOf(data.items).filter(function (x) { return knownDept(data, x.cat) === deptOf(data, x.name) && deptOf(next, x.name) === name; })
     .map(function (x) { return { col: "items", id: x.id, patch: { cat: name } }; }));
 }
 export function renameDeptOps(data, from, to) {
@@ -167,13 +168,27 @@ export function deleteDeptOps(data, name) {
   return [ownDeptsOp(names)].concat(rowsOf(data.items).filter(function (x) { return x.cat === name; })
     .map(function (x) { return { col: "items", id: x.id, patch: { cat: deptOf(next, x.name) } }; }));
 }
+/* ---------- photos ----------
+   A product carries a tiny picture for the list. The full one is a document of
+   its own that nobody listens to, so it is read only when someone opens it.
+   Products with one name may share a photo; once the last of them lets go, the
+   full one is deleted (see dropLoosePhotos in sync.mjs). */
+export function setPhotoOps(item, id, full, thumb) {
+  return [{ col: "photos", id: id, set: { image: full } }, { col: "items", id: item.id, patch: { photo: id, thumb: thumb } }];
+}
+export function removePhotoOps(item) { return [{ col: "items", id: item.id, patch: { photo: "", thumb: "" } }]; }
+export function photosIn(data) {
+  var ids = {};
+  Object.keys(data.items).forEach(function (id) { if (data.items[id].photo) ids[data.items[id].photo] = 1; });
+  return Object.keys(ids);
+}
 export function membersOps(emails) { return [{ col: "family", id: "home", patch: { emails: emails } }]; }
 
 /* ---------- applying and undoing ---------- */
 export function applyOps(data, ops) {
   ops.forEach(function (o) {
     var docs = data[o.col];
-    if (!docs) return; /* purchases are fetched when asked for, not kept here */
+    if (!docs) return; /* purchases and photos are fetched when asked for, not kept here */
     if (o.del) delete docs[o.id];
     else if (o.set) docs[o.id] = Object.assign({}, o.set);
     else if (docs[o.id]) docs[o.id] = Object.assign({}, docs[o.id], o.patch);
@@ -195,9 +210,13 @@ export function invertOps(data, ops) {
    common products. One line per name. */
 export function suggest(data, products, listId, query, limit) {
   var seen = {}, out = [], q = nameKey(query);
-  function add(name, cat, unit, times) { var k = nameKey(name); if (k && !seen[k]) { seen[k] = 1; out.push({ name: name, cat: cat, unit: unit, times: times || 0, order: out.length }); } }
+  function add(name, cat, unit, times, from) {
+    var k = nameKey(name), had = seen[k];
+    if (k && !had) { had = seen[k] = { name: name, cat: cat, unit: unit, times: times || 0, order: out.length }; out.push(had); }
+    if (had && !had.photo && from && from.photo) { had.photo = from.photo; had.thumb = from.thumb; }
+  }
   var mine = itemsIn(data, listId), others = rowsOf(data.items).filter(function (x) { return x.list !== listId; });
-  mine.concat(others).forEach(function (x) { add(x.name, knownDept(data, x.cat), x.unit, x.times); });
+  mine.concat(others).forEach(function (x) { add(x.name, knownDept(data, x.cat), x.unit, x.times, x); });
   products.forEach(function (p) { add(p.name, deptOf(data, p.name, p.category), p.defaultUnit === "kg" || p.defaultUnit === "g" ? "ק״ג" : LIST_UNITS[0]); });
   commonProducts().forEach(function (c) { add(c.name, deptOf(data, c.name, c.cat), LIST_UNITS[0]); });
   if (!q) {
@@ -220,7 +239,7 @@ export function readLists(text, fallbackName) {
   function product(x) {
     var m = /^(.*?)\s*\((\d+(?:\.\d+)?)\)\s*$/.exec(label(x).trim()), o = typeof x === "object" && x ? x : {};
     var cat = o.category && label(o.category) || cats[o.categoryId] || "";
-    return { name: (m ? m[1] : label(x)).trim().slice(0, 60), qty: m ? Number(m[2]) : 1, note: String(o.note || o.notes || "").slice(0, 120), category: cat,
+    return { name: (m ? m[1] : label(x)).trim().slice(0, 60), qty: m ? Number(m[2]) : Number(o.quantity) > 0 ? Number(o.quantity) : 1, unit: String(o.unit || ""), note: String(o.note || o.notes || "").slice(0, 120), category: cat,
       done: !!(o.crossedOff || o.crossedOffAt || o.crossed_off || o.checked) };
   }
   function walk(x) {
@@ -247,16 +266,28 @@ export function readLists(text, fallbackName) {
   }
   return found;
 }
+/* departments the file names and the family does not have yet */
+export function missingDepts(data, found) {
+  var have = deptNames(data).map(nameKey), out = [];
+  found.forEach(function (f) { f.items.forEach(function (p) {
+    var name = p.category.trim().replace(/\s+/g, " "), k = nameKey(name);
+    if (!name || name.length > 30 || builtIn(name) || NO_DEPT.test(name) || have.indexOf(k) > -1) return;
+    have.push(k); out.push(name);
+  }); });
+  return out;
+}
+var NO_DEPT = /^(uncategori[sz]ed|none|other|ללא קטגוריה)$/i;
 /* into the family's lists: a list with the same name is added to, never doubled */
 export function importOps(data, found, me, newId) {
   var next = JSON.parse(JSON.stringify(data)), ops = [];
   function run(more) { applyOps(next, more); ops = ops.concat(more); }
+  missingDepts(data, found).forEach(function (name) { run(addDeptOps(next, name)); });
   found.forEach(function (f, i) {
     var same = allLists(next).filter(function (l) { return nameKey(l.name) === nameKey(f.name); })[0], id = same ? same.id : newId + i;
     if (!same) run(newListOps(next, id, f.name, []));
     f.items.forEach(function (p) {
       if (next.items[itemId(id, p.name)]) return;
-      run(addOps(next, id, { name: p.name, cat: deptOf(data, p.name, p.category), qty: p.qty, note: p.note, boughtAt: p.done ? 1 : 0 }, me));
+      run(addOps(next, id, { name: p.name, cat: deptOf(next, p.name, p.category), qty: p.qty, unit: p.unit, note: p.note, boughtAt: p.done ? 1 : 0 }, me));
     });
   });
   return ops;

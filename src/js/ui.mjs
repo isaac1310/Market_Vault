@@ -26,11 +26,15 @@ var ICONS = {
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   down: '<path d="M6 9l6 6 6-6" stroke-width="2.8"/>',
   grip: '<path d="M5 9h14M5 15h14"/>',
+  camera: '<path d="M4 8h3.5l1.5-2.5h6L16.5 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
+  image: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M3.5 17l5-4.5 3.5 3 4-4 4.5 4.5"/>',
   history: '<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4M12 8v4.5l3 2"/>',
   undo: '<path d="M14 6l5 4.5-5 4.5M19 10.5H9.5a4.5 4.5 0 0 0 0 9H12"/>',
   bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'
 };
 /* a drawing given as one path: departments and kinds of list */
+/* a picture of the product itself, for the list; only what this app makes is shown */
+export function thumbImg(thumb) { return /^data:image\/(webp|jpeg);base64,[\w+/=]+$/.test(thumb || "") ? '<img class="thumb" alt="" src="' + thumb + '">' : ""; }
 export function drawing(path) { return '<span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="' + path + '"/></svg></span>'; }
 export function icon(name) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + "</svg>"; }
 
@@ -130,12 +134,12 @@ function undo() {
 }
 /* Change the shared lists. Undo writes the opposite of these writes and nothing
    more, so what someone else changed meanwhile stays. */
-export function change(label, ops) {
+export function change(label, ops, failed) {
   if (!ops.length) return false;
   if (!family.online) { toast("אין חיבור לאינטרנט, ולכן השינוי לא נשמר."); return false; }
   var back = invertOps(family.data, ops);
   hideToast();
-  sendOps(ops).catch(function () { toast("השינוי לא נשמר. כדאי לנסות שוב."); });
+  sendOps(ops).catch(failed || function () { toast("השינוי לא נשמר. כדאי לנסות שוב."); });
   if (label) toast(label, function () { change("", back); hideToast(); });
   return true;
 }

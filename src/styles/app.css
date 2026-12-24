@@ -426,3 +426,17 @@ dialog::backdrop { background: rgba(8, 14, 11, .5); }
 .brand { --text: 1; } /* a logo, not reading text */
 .stack > .label-row { padding: 8px 6px 0; font-weight: 600; font-size: calc(15px * var(--text)); }
 .tilerow__main > small { color: var(--accent); font-size: calc(14px * var(--text)); }
+
+/* ---------- product photos ---------- */
+.thumb { display: block; flex: none; width: 42px; height: 42px; border-radius: 14px; object-fit: cover; background: var(--tile); }
+.photo-btn { flex: none; min-width: 48px; min-height: 52px; padding: 0 3px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.item__main:has(+ .photo-btn) { padding-inline-end: 4px; }
+.photo-btn:last-child { margin-inline-end: 14px; }
+.photo { display: flex; align-items: center; gap: 8px; }
+.photo .btn { flex: 1; min-width: 0; padding: 0 8px; }
+.photo .btn svg { width: 20px; height: 20px; flex: none; }
+.photo__small { flex: none; padding: 0; border: 0; background: none; cursor: pointer; }
+.photo__small .thumb { width: 52px; height: 52px; }
+.photo__full .thumb { width: 100%; height: auto; max-height: 72dvh; object-fit: contain; border-radius: 18px; }
+.is-waiting .thumb { filter: blur(6px); }
+#iPhotoErr:empty { display: none; }

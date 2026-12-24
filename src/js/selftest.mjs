@@ -10,9 +10,9 @@ import { adoptBasis, checkPrice, median, priceVerdict, rankEntries, trendOf, usu
 import { basketFor, basketRanking, bestSplit, storeStats } from "./basket.mjs";
 import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit, startOffer } from "./compare.mjs";
 import { parseProductPaste } from "./paste.mjs";
-import { CART_MS, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, tapOps, viewOf } from "./family.mjs";
+import { CART_MS, missingDepts, photosIn, removePhotoOps, setPhotoOps, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, tapOps, viewOf } from "./family.mjs";
 import { offersDemo } from "./config.mjs";
-import { DEPT_NAMES, deptFor, guessDept } from "./departments.mjs";
+import { DEPT_NAMES, deptFor, guessDept, ownDeptFor } from "./departments.mjs";
 
 export function snap(qty, size, unit, price, date, isSale) {
   return { qty: qty, size: size, unit: unit, price: price, isSale: !!isSale, date: date || "2026-01-01", regularPrice: null };
@@ -623,8 +623,31 @@ export function selfTests() {
     applyOps(d, deleteDeptOps(d, "חגים"));
     return renamed && undone && d.items[itemId("a", "נרות")].cat === "ניקיון ובית" && !ownDepts(d).length && deptOrder(d, d.lists.a).indexOf("חגים") < 0;
   });
+  t("מחלקה שלנו — יבשים נפרדת ממזווה, ומה שהעברתם ביד נשאר במקומו", function () {
+    var d = familyOf(["אורז", "קמח", "קטשופ"]), cat = function (n) { return d.items[itemId("a", n)].cat; };
+    applyOps(d, addDeptOps(d, "מזווה")); var together = cat("אורז") === "מזווה" && cat("קטשופ") === "מזווה";
+    applyOps(d, [{ col: "items", id: itemId("a", "קמח"), patch: { cat: "אחר" } }]); applyOps(d, addDeptOps(d, "יבשים"));
+    return together && cat("אורז") === "יבשים" && cat("קטשופ") === "מזווה" && cat("קמח") === "אחר" && deptOf(d, "פסטה") === "יבשים" && deptOf(d, "קפה") === "מזווה" &&
+      ownDeptFor(["יבשים", "חטיפים ומתוקים"], "סוכריות") === "חטיפים ומתוקים" && ownDeptFor(["מזווה ויבשים"], "שמן") === "מזווה ויבשים";
+  });
+  t("ייבוא — מחלקות שחסרות נוצרות לבד, וכמות ויחידה נקראות", function () {
+    var d = familyOf(["מיץ"]), item = function (n, c, more) { return Object.assign({ name: n, category: c }, more); };
+    var found = readLists(JSON.stringify({ lists: [{ name: "חדשה", items: [item("סלמון מעושן", "מעדניה", { quantity: 2, unit: "אריזות" }), item("קולה", "שתייה"), item("חלב", "חלב"), item("נר", "Uncategorized"), item("עוף", "עוף")] }] }), "");
+    var missing = missingDepts(d, found).join(), ops = importOps(d, found, "me", "n"), back = invertOps(d, ops), was = JSON.stringify(d.items);
+    applyOps(d, ops); var x = d.items[itemId("n0", "סלמון מעושן")], again = importOps(d, found, "me", "m").length;
+    var good = missing === "מעדניה,שתייה" && ownDepts(d).join() === missing && x.cat === "מעדניה" && x.qty === 2 && x.unit === "אריזות" && d.items[itemId("a", "מיץ")].cat === "שתייה" && !again;
+    applyOps(d, back); return good && !ownDepts(d).length && JSON.stringify(d.items) === was;
+  });
   t("נתוני בדיקה — מוצעים בתצוגה המקדימה, ולא בכתובת של המשפחה", function () {
     return !offersDemo("market-vault.vercel.app") && offersDemo("market-vault-git-family-lists-aviente.vercel.app");
+  });
+  t("תמונה — עוברת עם המוצר לרשימה אחרת ולשם חדש, וביטול ההוספה מחזיר למצב הקודם", function () {
+    var d = familyOf(["חלב"]), x = rowOf(d, itemId("a", "חלב")), ops = setPhotoOps(x, "p1", "full", "tiny"), back = invertOps(d, ops);
+    applyOps(d, ops); applyOps(d, addOps(d, "b", suggest(d, [], "b", "חלב", 5)[0], "me"));
+    var other = d.items[itemId("b", "חלב")], shared = other.photo === "p1" && other.thumb === "tiny" && photosIn(d).join() === "p1";
+    applyOps(d, removePhotoOps(rowOf(d, itemId("b", "חלב")))); applyOps(d, editOps(d, rowOf(d, itemId("a", "חלב")), Object.assign({}, rowOf(d, itemId("a", "חלב")), { name: "חלב 3%" })));
+    var kept = d.items[itemId("a", "חלב 3%")].photo === "p1";
+    return shared && kept && back.some(function (o) { return o.col === "photos" && o.del; }) && back.some(function (o) { return o.col === "items" && !o.patch.photo; });
   });
   t("ייבוא — רשימות מקובץ, עם כמות בסוגריים ומוצרים שכבר נקנו", function () {
     var file = JSON.stringify({ categories: [{ id: "c1", name: "Dairy" }], lists: [{ name: "סופר", items: [{ name: "חלב (2)", categoryId: "c1" }, { name: "לחם", crossedOff: true }] }] });

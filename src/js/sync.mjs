@@ -2,7 +2,7 @@
    Firebase, and test data on this device for trying the app out.
    Screens never talk to either: they read `family` and call sendOps(). */
 import { FIREBASE } from "./config.mjs";
-import { applyOps, emptyFamily, family } from "./family.mjs";
+import { applyOps, emptyFamily, family, photosIn } from "./family.mjs";
 import { demoFamily } from "./demo.mjs";
 import { lsGet, lsSet } from "./store.mjs";
 
@@ -32,24 +32,44 @@ export function reconnect() { return source.open(false); }
 export function warmUp() { source.warm(); }
 export function leaveFamily() {
   lsSet(KEY_SIGNED, "");
-  source.close();
+  source.close(); photos = {};
   use("firebase");
   news({ status: "signedout", me: "", slow: false, data: emptyFamily() });
 }
 /* everything bought since then, for the past shops screen */
 export function pastPurchases(since) { return source.past(since); }
+/* A full photo, once per opening of the app: each fetch is one of the day's free reads. */
+var photos = {};
+export function fullPhoto(id) {
+  if (photos[id]) return Promise.resolve(photos[id]);
+  return source.photo(id).then(function (image) { return image ? photos[id] = image : Promise.reject(new Error("no photo")); });
+}
+/* After a change that let go of a photo, wait until it can no longer be undone,
+   then delete the ones no product holds. */
+var LOOSE_MS = 9000;
+function dropLoosePhotos(before) {
+  var loose = before.filter(function (id) { return photosIn(family.data).indexOf(id) < 0; }), from = source;
+  if (loose.length) setTimeout(function () {
+    if (family.status !== "ready" || source !== from) return;
+    var held = photosIn(family.data), gone = loose.filter(function (id) { return held.indexOf(id) < 0; });
+    if (gone.length) source.send(gone.map(function (id) { return { col: "photos", id: id, del: true }; }), true).catch(function () {});
+  }, LOOSE_MS);
+}
 /* resolves when the change has reached the others; rejects if it was refused */
 export function sendOps(ops) {
+  var held = photosIn(family.data);
+  ops.forEach(function (o) { if (o.col === "photos" && o.set) photos[o.id] = o.set.image; });
   applyOps(family.data, ops); /* shown at once; a refused change is put back by the source */
   var sent = source.send(ops);
   tell();
+  sent.then(function () { dropLoosePhotos(held); }, function () {});
   return sent;
 }
 
 /* ---------- test data ---------- */
 function demoSource() {
   function read() {
-    try { var d = JSON.parse(lsGet(KEY_DEMO)); if (d && !d.purchases) d.purchases = demoFamily(Date.now()).purchases; return d; } catch (e) { return null; }
+    try { var d = JSON.parse(lsGet(KEY_DEMO)); if (d && !d.purchases) d.purchases = demoFamily(Date.now()).purchases; if (d && !d.photos) d.photos = {}; return d; } catch (e) { return null; }
   }
   function ready() { lsSet(KEY_SIGNED, "demo"); news({ status: "ready", me: "me@example.com", data: read() || demoFamily(Date.now()) }); }
   /* a second tab plays the second phone */
@@ -62,7 +82,9 @@ function demoSource() {
       var all = family.data.purchases;
       return Promise.resolve(Object.keys(all).map(function (id) { return all[id]; }).filter(function (p) { return p.at >= since; }));
     },
-    send: function () {
+    photo: function (id) { var p = family.data.photos[id]; return Promise.resolve(p && p.image); },
+    send: function (ops, quiet) {
+      if (quiet) applyOps(family.data, ops);
       return lsSet(KEY_DEMO, JSON.stringify(family.data)) ? Promise.resolve() : Promise.reject(new Error("storage is full"));
     }
   };
@@ -137,6 +159,7 @@ function cloudSource(config) {
     past: function (since) {
       return fb.getDocs(fb.query(fb.collection(db, "families", "home", "purchases"), fb.where("at", ">=", since))).then(function (s) { return s.docs.map(function (d) { return d.data(); }); });
     },
+    photo: function (id) { return fb.getDoc(ref("photos", id)).then(function (s) { return s.exists() && s.data().image; }); },
     send: function (ops) {
       var parts = [];
       for (var i = 0; i < ops.length; i += 400) parts.push(ops.slice(i, i + 400)); /* a batch holds 500 */

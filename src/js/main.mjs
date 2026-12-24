@@ -14,6 +14,7 @@ import { drawLists, dropList, listsActions, listsHead } from "./screens/lists.mj
 import { drawList, listActions, listFoot, listHead, removeItem, wireList } from "./screens/list.mjs";
 import { addActions, addHead, drawAdd, redrawAdd, wireAdd } from "./screens/additem.mjs";
 import { applyTextSize, keepAwake } from "./phone.mjs";
+import { photoActions, wirePhotos } from "./screens/photos.mjs";
 import { deptActions, wireDepts } from "./screens/depts.mjs";
 import { closeOpening, showOpening } from "./loader.mjs";
 import { APP_NAME } from "./version.mjs";
@@ -32,7 +33,7 @@ registerScreen("past", drawPast, { head: pastHead, bare: true });
 registerScreen("data", drawSettings, { head: settingsHead });
 
 /* every button names its action in data-act */
-var actions = Object.assign({ "shop-pick": function () { pickShop(); } }, checkActions, productActions, listsActions, listActions, addActions, pastActions, deptActions, editActions, settingsActions);
+var actions = Object.assign({ "shop-pick": function () { pickShop(); } }, checkActions, productActions, listsActions, listActions, addActions, pastActions, deptActions, photoActions, editActions, settingsActions);
 /* The app opens on the lists; on the list itself, for someone who was in one. */
 var KEY_LAST = "familyLists.lastScreen";
 function show(address) {
@@ -63,7 +64,7 @@ wireGestures({
 });
 
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-wireDialogs(); wireForms(); wireCheck(); wireProducts(); wireList(); wireAdd(); wireEdit(); wireDepts(); wireSettings();
+wireDialogs(); wireForms(); wireCheck(); wireProducts(); wireList(); wireAdd(); wireEdit(); wireDepts(); wirePhotos(); wireSettings();
 applyTextSize();
 load();
 loadCompare();

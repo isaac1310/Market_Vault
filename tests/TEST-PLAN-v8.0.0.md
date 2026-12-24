@@ -15,6 +15,7 @@ The logic suite covers the data. These need a person and a phone.
 5e. Leave a list open for a few minutes: the screen stays on. On the lists page it dims as usual.
 5f. Set the text to גדול מאוד and go through a list, adding, and the settings.
 5g. Add the department שתייה: the drinks move into it, on both phones.
+5h. In a product's sheet take a photo with the camera, then pick one from the gallery. Tap it in the list to see it large, on both phones. Remove it, then undo.
 6. The phone's back button: from adding to the list, from the list to all lists, and closes an open sheet.
 7. Prices recorded before the update are all still there.
 

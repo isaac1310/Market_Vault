@@ -15,7 +15,7 @@ service cloud.firestore {
       allow create: if isOwner() && goodFamily();
       allow update: if (isOwner() || inFamily()) && goodFamily();
       match /{what}/{id} {
-        allow read, write: if what in ['lists', 'items', 'purchases'] && inFamily();
+        allow read, write: if what in ['lists', 'items', 'purchases', 'photos'] && inFamily();
       }
     }
   }

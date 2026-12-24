@@ -5,7 +5,8 @@ import { store } from "../store.mjs";
 import { deptArt } from "../departments.mjs";
 import { addOps, amountText, deptOf, family, itemId, nameKey, suggest } from "../family.mjs";
 import { view } from "../catalog.mjs";
-import { backBar, change, drawing, el, goBack, icon } from "../ui.mjs";
+import { backBar, change, drawing, el, goBack, icon, thumbImg } from "../ui.mjs";
+import { drawPhotoField } from "./photos.mjs";
 import { familyNotice } from "./lists.mjs";
 import { goneHtml, itemById, listHere, openItem } from "./list.mjs";
 
@@ -28,7 +29,7 @@ function resultsHtml() {
   if (q && !found.some(function (x) { return nameKey(x.name) === nameKey(q); })) found.unshift({ name: q.replace(/\s+/g, " "), cat: deptOf(family.data, q), isNew: true });
   return (q ? "" : '<h2 class="label-row">' + (found[0] && found[0].times ? "קונים הרבה" : "מוצרים נפוצים") + "</h2>") + '<div class="card card--list">' + found.map(function (x, i) {
     var here = family.data.items[itemId(view.arg, x.name)], on = here && !here.boughtAt;
-    return '<button type="button" class="tilerow__main" data-act="add-pick" data-n="' + i + '" id="pick_' + i + '">' + drawing(deptArt(x.cat)) + '<span class="item__text">' + esc(x.name) + "<small>" +
+    return '<button type="button" class="tilerow__main" data-act="add-pick" data-n="' + i + '" id="pick_' + i + '">' + (thumbImg(x.thumb) || drawing(deptArt(x.cat))) + '<span class="item__text">' + esc(x.name) + "<small>" +
       (on ? "כבר ברשימה, " + esc(amountText(here)) : (x.isNew ? "מוצר חדש, " : "") + esc(x.cat)) + '</small></span><span class="dot ' + (on ? "dot--on" : "dot--add") + '">' + icon(on ? "check" : "plus") + "</span></button>";
   }).join("") + "</div>";
 }
@@ -36,6 +37,7 @@ export function redrawAdd() {
   if (!el("addResults") || !listHere()) return;
   /* an undone one is no longer "added" */
   added = added.filter(function (n) { return isOn({ name: n }); });
+  if (el("itemDlg").open) drawPhotoField();
   el("addResults").innerHTML = resultsHtml(); el("head").innerHTML = addHead();
 }
 function pick(x) {

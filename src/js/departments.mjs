@@ -16,14 +16,18 @@ export var DEPTS = {
 export var DEPT_NAMES = Object.keys(DEPTS);
 export var OTHER_DEPT = "אחר";
 
+var DRY = "אורז,פסטה,ספגטי,פתיתי,קוסקוס,בורגול,קינוא,גריסימ,אטרי,עדש,קמח,קורנפלור,סוכר,אבקת אפי,אבקת סוכר,קורנפלקס,גרנול,דגני,שיבולת,קקאו,קוקוס,שקד,אגוז,בוטנ,קשיו,פקאנ,צנובר,פירורי לחם,חומוס יבש";
 /* Departments a family can add for what "אחר" holds. Each knows its products, so
    adding "שתייה" moves the water and the juice there too. A family may also use
    any other name; that one starts empty. */
 export var EXTRA_DEPTS = [
-  { name: "לחם ומאפים", like: /לחם|מאפ/, stems: "לחם,לחמני,פית,חלה,באגט,מאפ,קרואסון,טורטי", art: "M4 10.6a3.4 3.4 0 0 1 2.4-6.1h11.200a3.4 3.4 0 0 1 2.4 6.100V20H4zM9 9v2.500M12 9v2.500M15 9v2.5" },
-  { name: "שתייה", like: /שתי|משקא/, stems: "מים,סודה,קולה,מיץ,יין,ביר,ספרייט,פאנטה", art: "M5.5 3h3v3.500L10 10v11H4V10l1.5-3.500zM4 14h6M13.5 9h7l-1 12h-5zM13.9 13.500h6.200M17.2 9l1.6-5.5" },
-  { name: "מזווה", like: /מזווה|יבש/, stems: "אורז,פסטה,פתית,קוסקוס,קמח,סוכר,מלח,שמן,קפה,תה,קורנפלקס,גרנול,דגני,קטשופ,מיונז,חרדל,טחינ,דבש,ריב,רוטב,מרק,חומוס", art: "M3.5 8H11v13H3.500zM4.5 8V4.500H10V8M3.5 12.500H11M14.5 21c-1.2-3-1-7 1-9.500H19c2 2.5 2.2 6.5 1 9.500zM15.5 11.500l-1-3h5.500l-1 3" },
-  { name: "חטיפים ומתוקים", like: /חטיפ|מתוק|ממתק/, stems: "שוקולד,עוגי,עוגה,במבה,ביסלי,חטיפ,חלבה,סוכרי,מסטיק", art: "M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0M8.3 10.500L3 8v8l5.3-2.500M15.7 10.500L21 8v8l-5.3-2.500M10.5 10l3 4" }
+  { name: "מעדניה", like: /מעדני/, stems: "סלט,סלמי,קבנוס,מטבוח", art: "M3.3 7.8c0-2.1 1.2-3.8 2.6-3.8s2.6 1.7 2.6 3.8-1.2 3.8-2.6 3.8-2.6-1.7-2.6-3.8zM5.9 4h11.3c2.2 0 4 1.7 4 3.8s-1.8 3.8-4 3.8H5.9M14.5 4c1.2 1.6 1.2 6 0 7.6M3.8 14.2H9.7a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1H3.8a1 1 0 0 1-1-1v-4.8a1 1 0 0 1 1-1zM4.7 16.6a.9.9 0 1 0 1.8 0 .9.9 0 1 0-1.8 0M7.2 18.9a.8.8 0 1 0 1.6 0 .8.8 0 1 0-1.6 0M13 17.6a2.05 2.5 0 1 0 4.1 0 2.05 2.5 0 1 0-4.1 0M18.1 18.4a2.05 2.5 0 1 0 4.1 0 2.05 2.5 0 1 0-4.1 0M14.35 16.6a.7.7 0 1 0 1.4 0 .7.7 0 1 0-1.4 0M19.45 17.4a.7.7 0 1 0 1.4 0 .7.7 0 1 0-1.4 0" },
+  { name: "לחם ומאפים", like: /לחם|מאפ/, stems: "לחם,לחמני,פית,חלה,באגט,מאפ,קרואסון,טורטי", art: "M4 11.8a3.2 3.2 0 0 1 1.3-6.1h4.4a3.2 3.2 0 0 1 1.3 6.1V21H4zM18.3 3c1.8 0 2.9 1.8 2.9 4v10c0 2.2-1.1 4-2.9 4s-2.9-1.8-2.9-4V7c0-2.2 1.1-4 2.9-4zM16.9 8.7l2.8-1.6M16.9 12.8l2.8-1.6M16.9 16.9l2.8-1.6" },
+  { name: "שתייה", like: /שתי|משקא/, stems: "מים,סודה,קולה,מיץ,יין,ביר,ספרייט,פאנטה", art: "M5 3h3.2v3.5c0 1.9 2.5 2.5 2.5 5V21H2.5v-9.5c0-2.5 2.5-3.1 2.5-5zM5 5.3h3.2M2.5 13h8.2M2.5 17.3h8.2M13.3 9.8h8.4L20.5 21h-6zM13.8 13.8h7.4M17.3 9.8l1.2-6H21" },
+  { name: "יבשים", like: /^(?!.*מזווה).*יבש/, stems: DRY, art: "M4 6.3h6.2L9 9.2c2.1 2.1 2.9 4.7 2.9 7.4 0 2.9-1.1 4.4-3 4.4H5.3c-1.9 0-3-1.5-3-4.4 0-2.7.8-5.3 2.9-7.4zM5.2 9.2H9M7.1 18.3v-5M7.1 15l-1.7-1.3M7.1 15l1.7-1.3M7.1 17.7l-1.7-1.3M7.1 17.7l1.7-1.3M14.6 3h6.6l-.8 7.5v3l.8 7.5h-6.6l.8-7.5v-3zM15.4 10.5h5M15.4 13.5h5M16.9 3l.2 7.5M18.9 3l-.2 7.5M17.1 13.5l-.2 7.5M18.7 13.5l.2 7.5" },
+  /* holds the dry goods too, until a family makes a department for them */
+  { name: "מזווה", like: /מזווה/, stems: "שמן,חומץ,קפה,קפסולות,תה,מלח,קטשופ,מיונז,חרדל,טחינ,דבש,סילאנ,מייפל,ריב,רוטב,ממרח,תבלינ,פפריק,כמונ,כורכומ,קארי,מרק,חומוס," + DRY, art: "M3.3 7h6.4v2.6H3.3zM3.3 9.6c-.7.7-1 1.3-1 2.2V19a2 2 0 0 0 2 2h4.4a2 2 0 0 0 2-2v-7.2c0-.9-.3-1.5-1-2.2M2.3 13.3h8.4M2.3 17.5h8.4M16 3h2.8v4.5c0 2.1 2.8 2.8 2.8 5.5v8h-8.4v-8c0-2.7 2.8-3.4 2.8-5.5zM16 5.3h2.8M17.4 13.2c1.1 1.3 1.7 2.2 1.7 3.1a1.7 1.7 0 0 1-3.4 0c0-.9.6-1.8 1.7-3.1z" },
+  { name: "חטיפים ומתוקים", like: /חטיפ|מתוק|ממתק/, stems: "שוקולד,עוגי,עוגה,במבה,ביסלי,חטיפ,חלבה,סוכרי,מסטיק", art: "M2.3 3.2H11l-.9 3v11.6l.9 3.2H2.3l.9-3.2V6.2zM3.2 6.2h6.9M3.2 17.8h6.9M4.9 12a1.75 1.75 0 1 0 3.5 0 1.75 1.75 0 1 0-3.5 0M15.4 6.8a2.1 2.1 0 1 0 4.2 0 2.1 2.1 0 1 0-4.2 0M15.5 6l-2.4-1.5v4.6l2.4-1.5M19.5 6l2.4-1.5v4.6l-2.4-1.5M13.4 16.9a4.1 4.1 0 1 0 8.2 0 4.1 4.1 0 1 0-8.2 0M16 15.5h.01M18.9 15.9h.01M17 18.7h.01M19.3 18.6h.01" }
 ];
 var TAG = "M3 4h8.500l9 9-7.5 7.5-9-9H3zM7.5 8.500h.01";
 function extraOf(name) { return EXTRA_DEPTS.filter(function (x) { return x.like.test(name); })[0]; }
@@ -94,13 +98,18 @@ export function guessDept(name) {
   }
   return OTHER_DEPT;
 }
-/* which of the family's own departments takes a product that has no other */
+/* which of the family's own departments takes a product that has no other: the
+   longest stem wins ("סוכריות" is not "סוכר"), and a tie goes to the narrower one */
 export function ownDeptFor(own, name) {
-  var words = plainLetters(String(name || "").trim());
-  return own.filter(function (d) {
-    var x = extraOf(d);
-    return x && plainLetters(x.stems).split(",").some(function (stem) { return words.indexOf(stem) === 0; });
-  })[0] || OTHER_DEPT;
+  var words = plainLetters(String(name || "").trim()), found = OTHER_DEPT, best = 0;
+  EXTRA_DEPTS.forEach(function (x) {
+    var dept = own.filter(function (d) { return extraOf(d) === x; })[0];
+    if (dept) plainLetters(x.stems).split(",").forEach(function (stem) {
+      if (stem.length > best && words.indexOf(stem) === 0) { best = stem.length; found = dept; }
+    });
+  });
+  return found;
 }
 /* the product's own price category when it is a department, else a guess from its name */
-export function deptFor(name, category) { return DEPTS[category] ? category : SAME_AS[category] || guessDept(name); }
+export function builtIn(category) { return DEPTS[category] ? category : SAME_AS[category] || ""; }
+export function deptFor(name, category) { return builtIn(category) || guessDept(name); }
