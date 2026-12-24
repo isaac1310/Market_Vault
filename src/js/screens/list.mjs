@@ -2,13 +2,14 @@
    second one in the cart sheet takes it out; there is no shopping mode and
    nothing to finish. */
 import { esc } from "../format.mjs";
-import { DEPTS, DEPT_NAMES } from "../departments.mjs";
-import { LIST_UNITS, amountText, editOps, family, itemId, nameOf, removeOps, stepQty, tapOps, viewOf } from "../family.mjs";
+import { deptArt } from "../departments.mjs";
+import { LIST_UNITS, amountText, deptNames, editOps, family, itemId, knownDept, nameOf, removeOps, stepQty, tapOps, viewOf } from "../family.mjs";
 import { view } from "../catalog.mjs";
 import { backBar, change, closeDialog, drawing, el, goBack, icon, openDialog, render, toast } from "../ui.mjs";
 import { bagArt } from "../bag.mjs";
 import { familyGate, familyNotice, gripBtn } from "./lists.mjs";
 
+export var NEW_DEPT = "+";
 var PAST_SHOWN = 12, allPast = "";
 /* the list on screen, or null when it is gone or has not arrived */
 export function listHere() { return family.status === "ready" && family.data.lists[view.arg] || null; }
@@ -31,7 +32,7 @@ export function drawList() {
   var v = viewOf(family.data, view.arg, Date.now()), past = allPast === view.arg ? v.past : v.past.slice(0, PAST_SHOWN), html = familyNotice();
   if (!v.need.length) html += '<div class="empty">' + bagArt("bag--mid") + "<h2>" + (v.cart.length ? "הכול בעגלה" : "אין מה לקנות כרגע") + "</h2><p>" + (v.cart.length ? "אין צורך לסיים. הרשימה נשמרת לבד." : "מוסיפים מוצר בכפתור למטה.") + "</p></div>";
   html += v.groups.map(function (g) {
-    return '<section class="card card--list card--dept" data-key="dept|' + esc(g.dept) + '"><div class="dept">' + drawing(DEPTS[g.dept]) + "<h2>" + esc(g.dept) + "</h2>" + gripBtn("dept_" + g.dept, g.dept) + "</div>" + g.items.map(needRow).join("") + "</section>";
+    return '<section class="card card--list card--dept" data-key="dept|' + esc(g.dept) + '"><div class="dept">' + drawing(deptArt(g.dept)) + "<h2>" + esc(g.dept) + "</h2>" + gripBtn("dept_" + g.dept, g.dept) + "</div>" + g.items.map(needRow).join("") + "</section>";
   }).join("");
   if (v.past.length) html += '<section class="card card--list"><div class="dept"><h2>קניתם בעבר</h2><small>לחיצה מחזירה לרשימה</small></div>' + past.map(function (x) {
     return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', החזרה לרשימה"><span class="dot dot--add">' + icon("plus") + '</span><span class="item__text">' + esc(x.name) + "</span></button>");
@@ -77,15 +78,19 @@ export function openItem(x) {
   el("iTitle").textContent = x.name;
   el("iName").value = x.name; el("iNote").value = x.note;
   el("iUnit").innerHTML = LIST_UNITS.map(function (u) { return "<option>" + u + "</option>"; }).join(""); el("iUnit").value = x.unit;
-  el("iCat").innerHTML = DEPT_NAMES.map(function (d) { return "<option>" + d + "</option>"; }).join(""); el("iCat").value = DEPTS[x.cat] ? x.cat : "אחר";
+  fillDepts(x.cat);
   drawQty();
   openDialog(el("itemDlg"), saveItem); /* closing keeps what was changed: there is nothing to confirm */
+}
+export function fillDepts(chosen) {
+  el("iCat").innerHTML = deptNames(family.data).map(function (d) { return "<option>" + esc(d) + "</option>"; }).join("") + '<option value="' + NEW_DEPT + '">מחלקה חדשה…</option>';
+  el("iCat").value = knownDept(family.data, chosen);
 }
 function drawQty() { el("iQty").textContent = Math.round(shown.qty * 100) / 100; }
 function saveItem() {
   var x = shown && itemById(shown.id), name = el("iName").value.trim().replace(/\s+/g, " ") || (x && x.name);
   if (!x) return;
-  var next = { name: name, qty: shown.qty, unit: el("iUnit").value, note: el("iNote").value.trim(), cat: el("iCat").value }, id = itemId(x.list, name);
+  var next = { name: name, qty: shown.qty, unit: el("iUnit").value, note: el("iNote").value.trim(), cat: el("iCat").value === NEW_DEPT ? x.cat : el("iCat").value }, id = itemId(x.list, name);
   if (id !== x.id && family.data.items[id]) { next.name = x.name; toast(name + " כבר ברשימה, ולכן השם לא שונה."); change("", editOps(family.data, x, next)); return; }
   change("", editOps(family.data, x, next));
 }

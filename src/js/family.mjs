@@ -3,7 +3,7 @@
    can change different things in one list at the same moment, and undoing a
    change puts back only what that change touched:
      { col, id, set: {whole document} } | { col, id, patch: {fields} } | { col, id, del: true } */
-import { DEPT_NAMES, DEPTS, OTHER_DEPT, commonProducts, deptFor, guessDept } from "./departments.mjs";
+import { DEPT_NAMES, DEPTS, OTHER_DEPT, commonProducts, deptFor, ownDeptFor } from "./departments.mjs";
 
 export var LIST_UNITS = ["יח׳", "ק״ג", "אריזות", "ליטר"];
 /* A ticked product stays "in the cart" this long, then becomes "bought before":
@@ -32,10 +32,26 @@ function rowsOf(docs) { return Object.keys(docs).map(function (id) { return Obje
 export function allLists(data) { return rowsOf(data.lists).sort(byPos); }
 export function itemsIn(data, listId) { return rowsOf(data.items).filter(function (x) { return x.list === listId; }).sort(byPos); }
 export function stageOf(item, now) { return !item.boughtAt ? "need" : now - item.boughtAt < CART_MS ? "cart" : "past"; }
-/* the family's department order for a list; a department added later goes last */
-export function deptOrder(list) {
-  var own = (list.depts || []).filter(function (d) { return DEPTS[d]; });
-  return own.concat(DEPT_NAMES.filter(function (d) { return own.indexOf(d) < 0; }));
+
+/* ---------- departments ----------
+   The built-in ones, and the family's own, which sit on the family's document
+   so everyone has them. */
+export function ownDepts(data) { return data.family.home.depts || []; }
+export function deptNames(data) { return DEPT_NAMES.filter(function (d) { return d !== OTHER_DEPT; }).concat(ownDepts(data), OTHER_DEPT); }
+/* a department that is gone counts as "אחר" */
+export function knownDept(data, cat) { return DEPTS[cat] || ownDepts(data).indexOf(cat) > -1 ? cat : OTHER_DEPT; }
+/* where a product belongs, from its price category and its name */
+export function deptOf(data, name, category) {
+  if (ownDepts(data).indexOf(category) > -1) return category;
+  var d = deptFor(name, category);
+  return d === OTHER_DEPT ? ownDeptFor(ownDepts(data), name) : d;
+}
+/* the family's department order for a list; a department added later goes last,
+   before "אחר" when that one stands at the end */
+export function deptOrder(data, list) {
+  var names = deptNames(data), order = (list.depts || []).filter(function (d) { return names.indexOf(d) > -1; }), late = names.filter(function (d) { return order.indexOf(d) < 0; });
+  var end = order[order.length - 1] === OTHER_DEPT ? order.length - 1 : order.length;
+  return order.slice(0, end).concat(late, order.slice(end));
 }
 /* one list, ready to draw */
 export function viewOf(data, listId, now) {
@@ -43,8 +59,8 @@ export function viewOf(data, listId, now) {
   function stage(s) { return all.filter(function (x) { return stageOf(x, now) === s; }); }
   function newest(a, b) { return b.boughtAt - a.boughtAt || byPos(a, b); }
   var need = stage("need"), cart = stage("cart").sort(newest), total = need.length + cart.length;
-  var groups = deptOrder(list).map(function (d) {
-    return { dept: d, items: need.filter(function (x) { return (DEPTS[x.cat] ? x.cat : OTHER_DEPT) === d; }) };
+  var groups = deptOrder(data, list).map(function (d) {
+    return { dept: d, items: need.filter(function (x) { return knownDept(data, x.cat) === d; }) };
   }).filter(function (g) { return g.items.length; });
   return { need: need, cart: cart, past: stage("past").sort(newest), groups: groups, total: total, pct: total ? Math.round(cart.length / total * 100) : 0 };
 }
@@ -66,7 +82,7 @@ export function addOps(data, listId, product, me) {
   var id = itemId(listId, product.name), was = data.items[id];
   if (was) return was.boughtAt ? [{ col: "items", id: id, patch: { boughtAt: 0, boughtBy: "", by: me } }] : [];
   return [{ col: "items", id: id, set: {
-    list: listId, name: product.name.trim().replace(/\s+/g, " "), cat: product.cat || guessDept(product.name), qty: product.qty || 1,
+    list: listId, name: product.name.trim().replace(/\s+/g, " "), cat: product.cat && knownDept(data, product.cat) === product.cat ? product.cat : deptOf(data, product.name), qty: product.qty || 1,
     unit: LIST_UNITS.indexOf(product.unit) < 0 ? LIST_UNITS[0] : product.unit, note: product.note || "", by: me,
     pos: lastPos(itemsIn(data, listId)) + 1, boughtAt: product.boughtAt || 0, boughtBy: "", times: product.times || 0 } }];
 }
@@ -81,11 +97,12 @@ export function addManyOps(data, listId, products, me, now) {
   return ops;
 }
 /* purchases of one list as shops: newest day first, in department order inside */
-export function shopsOf(purchases, list, listId) {
-  var days = {}, order = deptOrder(list);
+export function shopsOf(data, purchases, listId) {
+  var days = {}, order = deptOrder(data, data.lists[listId]);
+  function place(p) { return order.indexOf(knownDept(data, p.cat)); }
   purchases.forEach(function (p) { if (p.list === listId) { var d = dayOf(p.at); (days[d] = days[d] || { day: d, at: p.at, items: [] }).items.push(p); } });
   return Object.keys(days).sort().reverse().map(function (d) {
-    days[d].items.sort(function (a, b) { return order.indexOf(a.cat) - order.indexOf(b.cat) || a.at - b.at; });
+    days[d].items.sort(function (a, b) { return place(a) - place(b) || a.at - b.at; });
     return days[d];
   });
 }
@@ -121,15 +138,34 @@ export function moveListOps(data, id, refId, after) {
 }
 export function moveDeptOps(data, listId, dept, ref, after) {
   if (dept === ref) return [];
-  var order = deptOrder(data.lists[listId]).filter(function (d) { return d !== dept; });
+  var order = deptOrder(data, data.lists[listId]).filter(function (d) { return d !== dept; });
   order.splice(order.indexOf(ref) + (after ? 1 : 0), 0, dept);
   return [{ col: "lists", id: listId, patch: { depts: order } }];
 }
 export function newListOps(data, id, name, stores) {
-  return [{ col: "lists", id: id, set: { name: name, stores: stores, depts: DEPT_NAMES.slice(), pos: lastPos(allLists(data)) + 1 } }];
+  return [{ col: "lists", id: id, set: { name: name, stores: stores, depts: deptNames(data), pos: lastPos(allLists(data)) + 1 } }];
 }
 export function deleteListOps(data, listId) {
   return itemsIn(data, listId).map(function (x) { return { col: "items", id: x.id, del: true }; }).concat({ col: "lists", id: listId, del: true });
+}
+function ownDeptsOp(names) { return { col: "family", id: "home", patch: { depts: names } }; }
+function withDepts(data, names) { return { family: { home: Object.assign({}, data.family.home, { depts: names }) } }; }
+/* products waiting in "אחר" that the new department knows move into it */
+export function addDeptOps(data, name) {
+  var names = ownDepts(data).concat(name), next = withDepts(data, names);
+  return [ownDeptsOp(names)].concat(rowsOf(data.items).filter(function (x) { return knownDept(data, x.cat) === OTHER_DEPT && deptOf(next, x.name) === name; })
+    .map(function (x) { return { col: "items", id: x.id, patch: { cat: name } }; }));
+}
+export function renameDeptOps(data, from, to) {
+  function swap(names) { return names.map(function (d) { return d === from ? to : d; }); }
+  return [ownDeptsOp(swap(ownDepts(data)))].concat(
+    allLists(data).filter(function (l) { return (l.depts || []).indexOf(from) > -1; }).map(function (l) { return { col: "lists", id: l.id, patch: { depts: swap(l.depts) } }; }),
+    rowsOf(data.items).filter(function (x) { return x.cat === from; }).map(function (x) { return { col: "items", id: x.id, patch: { cat: to } }; }));
+}
+export function deleteDeptOps(data, name) {
+  var names = ownDepts(data).filter(function (d) { return d !== name; }), next = withDepts(data, names);
+  return [ownDeptsOp(names)].concat(rowsOf(data.items).filter(function (x) { return x.cat === name; })
+    .map(function (x) { return { col: "items", id: x.id, patch: { cat: deptOf(next, x.name) } }; }));
 }
 export function membersOps(emails) { return [{ col: "family", id: "home", patch: { emails: emails } }]; }
 
@@ -161,9 +197,9 @@ export function suggest(data, products, listId, query, limit) {
   var seen = {}, out = [], q = nameKey(query);
   function add(name, cat, unit, times) { var k = nameKey(name); if (k && !seen[k]) { seen[k] = 1; out.push({ name: name, cat: cat, unit: unit, times: times || 0, order: out.length }); } }
   var mine = itemsIn(data, listId), others = rowsOf(data.items).filter(function (x) { return x.list !== listId; });
-  mine.concat(others).forEach(function (x) { add(x.name, x.cat, x.unit, x.times); });
-  products.forEach(function (p) { add(p.name, deptFor(p.name, p.category), p.defaultUnit === "kg" || p.defaultUnit === "g" ? "ק״ג" : LIST_UNITS[0]); });
-  commonProducts().forEach(function (c) { add(c.name, c.cat, LIST_UNITS[0]); });
+  mine.concat(others).forEach(function (x) { add(x.name, knownDept(data, x.cat), x.unit, x.times); });
+  products.forEach(function (p) { add(p.name, deptOf(data, p.name, p.category), p.defaultUnit === "kg" || p.defaultUnit === "g" ? "ק״ג" : LIST_UNITS[0]); });
+  commonProducts().forEach(function (c) { add(c.name, deptOf(data, c.name, c.cat), LIST_UNITS[0]); });
   if (!q) {
     out = out.filter(function (x) { return !data.items[itemId(listId, x.name)] || data.items[itemId(listId, x.name)].boughtAt; });
     out.sort(function (a, b) { return b.times - a.times || a.order - b.order; });
@@ -220,7 +256,7 @@ export function importOps(data, found, me, newId) {
     if (!same) run(newListOps(next, id, f.name, []));
     f.items.forEach(function (p) {
       if (next.items[itemId(id, p.name)]) return;
-      run(addOps(next, id, { name: p.name, cat: deptFor(p.name, p.category), qty: p.qty, note: p.note, boughtAt: p.done ? 1 : 0 }, me));
+      run(addOps(next, id, { name: p.name, cat: deptOf(data, p.name, p.category), qty: p.qty, note: p.note, boughtAt: p.done ? 1 : 0 }, me));
     });
   });
   return ops;

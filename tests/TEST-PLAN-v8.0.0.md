@@ -11,6 +11,10 @@ The logic suite covers the data. These need a person and a phone.
 5. Drag a department by its handle: they fold to their names, and its products move with it.
 5b. Tick three products, open בעגלה, put two back without closing it.
 5c. At the end of a list open קניות קודמות: put back one product, then a whole shop, then undo.
+5d. Add four products in a row, two by tapping and two by typing: the keyboard stays open.
+5e. Leave a list open for a few minutes: the screen stays on. On the lists page it dims as usual.
+5f. Set the text to גדול מאוד and go through a list, adding, and the settings.
+5g. Add the department שתייה: the drinks move into it, on both phones.
 6. The phone's back button: from adding to the list, from the list to all lists, and closes an open sheet.
 7. Prices recorded before the update are all still there.
 

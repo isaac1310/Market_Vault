@@ -16,6 +16,19 @@ export var DEPTS = {
 export var DEPT_NAMES = Object.keys(DEPTS);
 export var OTHER_DEPT = "אחר";
 
+/* Departments a family can add for what "אחר" holds. Each knows its products, so
+   adding "שתייה" moves the water and the juice there too. A family may also use
+   any other name; that one starts empty. */
+export var EXTRA_DEPTS = [
+  { name: "לחם ומאפים", like: /לחם|מאפ/, stems: "לחם,לחמני,פית,חלה,באגט,מאפ,קרואסון,טורטי", art: "M4 10.6a3.4 3.4 0 0 1 2.4-6.1h11.200a3.4 3.4 0 0 1 2.4 6.100V20H4zM9 9v2.500M12 9v2.500M15 9v2.5" },
+  { name: "שתייה", like: /שתי|משקא/, stems: "מים,סודה,קולה,מיץ,יין,ביר,ספרייט,פאנטה", art: "M5.5 3h3v3.500L10 10v11H4V10l1.5-3.500zM4 14h6M13.5 9h7l-1 12h-5zM13.9 13.500h6.200M17.2 9l1.6-5.5" },
+  { name: "מזווה", like: /מזווה|יבש/, stems: "אורז,פסטה,פתית,קוסקוס,קמח,סוכר,מלח,שמן,קפה,תה,קורנפלקס,גרנול,דגני,קטשופ,מיונז,חרדל,טחינ,דבש,ריב,רוטב,מרק,חומוס", art: "M3.5 8H11v13H3.500zM4.5 8V4.500H10V8M3.5 12.500H11M14.5 21c-1.2-3-1-7 1-9.500H19c2 2.5 2.2 6.5 1 9.500zM15.5 11.500l-1-3h5.500l-1 3" },
+  { name: "חטיפים ומתוקים", like: /חטיפ|מתוק|ממתק/, stems: "שוקולד,עוגי,עוגה,במבה,ביסלי,חטיפ,חלבה,סוכרי,מסטיק", art: "M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0M8.3 10.500L3 8v8l5.3-2.500M15.7 10.500L21 8v8l-5.3-2.500M10.5 10l3 4" }
+];
+var TAG = "M3 4h8.500l9 9-7.5 7.5-9-9H3zM7.5 8.500h.01";
+function extraOf(name) { return EXTRA_DEPTS.filter(function (x) { return x.like.test(name); })[0]; }
+export function deptArt(name) { var x = DEPTS[name] ? null : extraOf(name); return DEPTS[name] || (x ? x.art : TAG); }
+
 /* one drawing per kind of list */
 export var LIST_ICONS = {
   basket: "M3 10h18l-1.800 9.200a1.500 1.500 0 0 1-1.500 1.300H6.300a1.500 1.500 0 0 1-1.500-1.300zM7.500 10l3-6M16.500 10l-3-6M9 13.500v4M12 13.500v4M15 13.500v4",
@@ -80,6 +93,14 @@ export function guessDept(name) {
     if (best) return best.d;
   }
   return OTHER_DEPT;
+}
+/* which of the family's own departments takes a product that has no other */
+export function ownDeptFor(own, name) {
+  var words = plainLetters(String(name || "").trim());
+  return own.filter(function (d) {
+    var x = extraOf(d);
+    return x && plainLetters(x.stems).split(",").some(function (stem) { return words.indexOf(stem) === 0; });
+  })[0] || OTHER_DEPT;
 }
 /* the product's own price category when it is a department, else a guess from its name */
 export function deptFor(name, category) { return DEPTS[category] ? category : SAME_AS[category] || guessDept(name); }

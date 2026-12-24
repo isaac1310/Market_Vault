@@ -2,12 +2,13 @@
 import { esc } from "../format.mjs";
 import { store } from "../store.mjs";
 import { neededProducts } from "../basket.mjs";
-import { deptFor, listIcon } from "../departments.mjs";
-import { addManyOps, allLists, family, itemsIn, members, moveListOps, nameOf } from "../family.mjs";
+import { listIcon } from "../departments.mjs";
+import { addManyOps, allLists, deptOf, family, itemsIn, members, moveListOps, nameOf } from "../family.mjs";
 import { leaveFamily, openDemo, reconnect, signIn, warmUp } from "../sync.mjs";
 import { OFFER_DEMO } from "../config.mjs";
 import { bagArt } from "../bag.mjs";
-import { brandBar, change, commit, drawing, el, icon, openSheet, setScreen } from "../ui.mjs";
+import { pageLoader } from "../loader.mjs";
+import { brandBar, change, commit, drawing, el, icon, openSheet, setScreen, toast } from "../ui.mjs";
 
 export function segments(on) {
   function seg(id, label) { return '<button type="button" data-screen="' + id + '" aria-pressed="' + (on === id) + '">' + label + "</button>"; }
@@ -17,7 +18,7 @@ export function segments(on) {
 export function familyGate() {
   var s = family.status;
   if (s === "ready") return "";
-  if (s === "loading") return '<div class="empty" role="status">' + bagArt("bag--mid") + "<h2>טוענים את הרשימות…</h2></div>";
+  if (s === "loading") return pageLoader("טוענים את הרשימות");
   if (s === "denied") return '<div class="empty">' + bagArt("bag--mid") + "<h2>החשבון הזה עוד לא במשפחה</h2><p>מבקשים ממי שכבר ברשימות להוסיף את <b dir=\"ltr\">" + esc(family.me) + '</b> בהגדרות, ואז מנסים שוב.</p><button type="button" class="btn btn--primary" data-act="family-retry">ניסיון נוסף</button><button type="button" class="btn btn--text" data-act="family-in">כניסה עם חשבון אחר</button></div>';
   if (s === "failed") return '<div class="empty">' + bagArt("bag--mid") + '<h2>לא הצלחנו להתחבר לרשימות</h2><p>בודקים שיש אינטרנט ומנסים שוב. בדיקת המחירים עובדת כרגיל.</p><button type="button" class="btn btn--primary" data-act="family-retry">ניסיון נוסף</button></div>';
   warmUp();
@@ -42,15 +43,18 @@ export function listsHead() {
 export function drawLists() {
   var gate = familyGate();
   if (gate) return gate;
-  var lists = allLists(family.data), old = neededProducts().length;
+  /* lists with something to buy come first; the order inside each group is the family's */
+  var lists = allLists(family.data).map(function (l) { return Object.assign(l, { left: itemsIn(family.data, l.id).filter(function (x) { return !x.boughtAt; }).length }); });
+  var full = lists.filter(function (l) { return l.left; }), empty = lists.filter(function (l) { return !l.left; }), old = neededProducts().length;
   return familyNotice() +
     (old ? '<div class="notice"><p>' + (old === 1 ? "מוצר אחד מסומן" : old + " מוצרים מסומנים") + ' מהרשימה הישנה באפליקציה.</p><button type="button" class="btn" data-act="old-list">העברה לרשימה משותפת</button></div>' : "") +
     (lists.length ? "" : '<div class="empty">' + bagArt("bag--mid") + "<h2>עוד אין רשימות</h2><p>יוצרים את הראשונה, למשל ״סופר״.</p></div>") +
-    '<ul class="stack">' + lists.map(function (l) {
-      var n = itemsIn(family.data, l.id).filter(function (x) { return !x.boughtAt; }).length;
-      return '<li class="tilerow" data-key="list|' + l.id + '"><button type="button" class="tilerow__main" id="list_' + l.id + '" data-screen="list/' + l.id + '">' + drawing(listIcon(l.stores.concat(l.name))) + "<b>" + esc(l.name) + "</b>" +
-        (n ? '<span class="count num" aria-label="' + n + ' לקנות">' + n + "</span>" : "") + "</button>" + gripBtn("list_grip_" + l.id, l.name) + "</li>";
-    }).join("") + '</ul><button type="button" class="btn btn--dashed" data-screen="edit/new">' + icon("plus") + "רשימה חדשה</button>";
+    '<ul class="stack">' + full.map(listRow).join("") + (full.length && empty.length ? '<li class="label-row">אין מה לקנות</li>' : "") + empty.map(listRow).join("") + '</ul><button type="button" class="btn btn--dashed" data-screen="edit/new">' + icon("plus") + "רשימה חדשה</button>";
+}
+function listRow(l) {
+  var n = l.left;
+  return '<li class="tilerow" data-key="list|' + l.id + '"><button type="button" class="tilerow__main" id="list_' + l.id + '" data-screen="list/' + l.id + '">' + drawing(listIcon(l.stores.concat(l.name))) + "<b>" + esc(l.name) + "</b>" +
+    (n ? '<span class="count num" aria-label="' + n + ' לקנות">' + n + "</span>" : "") + "</button>" + gripBtn("list_grip_" + l.id, l.name) + "</li>";
 }
 export function gripBtn(id, label) {
   return '<button type="button" class="grip" id="' + esc(id) + '" data-grip="' + esc(label) + '" aria-label="שינוי מקום: ' + esc(label) + '. גוררים, או משתמשים בחצים">' + icon("grip") + "</button>";
@@ -58,7 +62,7 @@ export function gripBtn(id, label) {
 
 /* what was marked with the cart button before the lists were shared */
 function moveOldList(listId) {
-  var ops = addManyOps(family.data, listId, neededProducts().map(function (p) { return { name: p.name, cat: deptFor(p.name, p.category) }; }), family.me, Date.now());
+  var ops = addManyOps(family.data, listId, neededProducts().map(function (p) { return { name: p.name, cat: deptOf(family.data, p.name, p.category) }; }), family.me, Date.now());
   if (ops.length && !change("", ops)) return;
   commit("", function () { store.state.products.forEach(function (p) { p.needed = false; }); });
   setScreen("list/" + listId);
@@ -72,4 +76,8 @@ export var listsActions = {
     openSheet("לאיזו רשימה להעביר?", allLists(family.data).map(function (l) { return { label: l.name, run: function () { moveOldList(l.id); } }; }));
   }
 };
-export function dropList(from, to, after) { change("", moveListOps(family.data, from, to, after)); el("list_grip_" + from) && el("list_grip_" + from).focus({ preventScroll: true }); }
+function leftIn(id) { return itemsIn(family.data, id).some(function (x) { return !x.boughtAt; }); }
+export function dropList(from, to, after) {
+  if (leftIn(from) !== leftIn(to)) { toast("רשימות שאין בהן מה לקנות מופיעות תמיד בסוף."); return; }
+  change("", moveListOps(family.data, from, to, after)); el("list_grip_" + from) && el("list_grip_" + from).focus({ preventScroll: true });
+}

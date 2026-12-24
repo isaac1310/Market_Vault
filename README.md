@@ -15,6 +15,10 @@ No framework and no build dependencies. Prices live in the browser's
 
 The app opens on the family's lists.
 
+While the lists load, a cart rolls: a full opening screen when the app starts
+(five seconds at most, so the price check is always reachable), and a small one
+inside a page. Both stand still when the phone has animations turned off.
+
 ## The price check — בדיקה
 
 - The shop is remembered until you change it.
@@ -41,6 +45,12 @@ History, the family's lists and data tidying live on the other tabs.
   and one tap puts it back. Four hours after a tick it moves to "קניתם בעבר" by itself, where
   one tap puts it back on the list. "קניות קודמות", at the end of a list, shows past
   shops by date and puts back a product or a whole shop. Nothing is ever "finished".
+- Adding stays on the add screen: tap or type one product after another, and go
+  back when done.
+- A family can add its own departments, from a list's edit screen, a product's
+  sheet or the settings. The ready-made ones (bread, drinks, pantry, snacks) take
+  their products out of "אחר" by themselves.
+- Lists with nothing to buy stand last. The screen stays on while a list is open.
 - Swipe a product either way to remove it, tap its quantity to edit it or change
   its department. Dragging moves whole departments (and whole lists), never
   single products: they fold to their names while one is held.
@@ -56,7 +66,8 @@ is decided by `firestore.rules`, which is pasted by hand into the console with
 `OWNER_EMAIL` replaced. The web addresses the app runs on must be listed under
 Authentication → Settings → Authorized domains.
 
-Everything sits under one document, `families/home` (`emails`, `names`), in
+Everything sits under one document, `families/home` (`emails`, `names`, and `depts`,
+the departments the family added), in
 `lists`, `items` and `purchases`. `purchases` is written on every tick, one a day
 for each product, and read only when someone opens קניות קודמות (three months
 back), so it costs nothing day to day.
@@ -83,6 +94,7 @@ since v8; the logic and its checks are kept for a later version.
 | `src/js/catalog, pricing, basket, compare, paste` | The logic. No DOM access |
 | `src/js/family, departments` | The lists: data, changes, undo, search, import, departments. No DOM, no network |
 | `src/js/sync, config, demo` | Where the lists come from: Firebase, or test data on the device |
+| `src/js/phone, loader` | Text size and keeping the screen on; the moving cart |
 | `src/js/ui, gestures, pickers, forms, bag, screens/` | Drawing, dialogs, swipe and drag, and the screens |
 | `firestore.rules` | Who may read and write the lists |
 | `src/js/selftest.mjs` | The logic suite |
@@ -132,6 +144,7 @@ Both are shown at the bottom of הגדרות.
 | `familyLists.signedIn` | `1` once signed in, `demo` while trying the test data |
 | `familyLists.lastScreen` | Where to open next time |
 | `familyLists.demo` | The test data |
+| `familyLists.textSize` | `normal`, `large` or `larger` |
 
 Current shop and the unfinished check are deliberately **outside** the app state, so
 export, import and migration never touch them. v7.0 also wrote `priceTracker.theme`

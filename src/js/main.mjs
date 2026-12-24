@@ -13,6 +13,10 @@ import { drawProducts, productActions, productsHead, redrawResults, rememberList
 import { drawLists, dropList, listsActions, listsHead } from "./screens/lists.mjs";
 import { drawList, listActions, listFoot, listHead, removeItem, wireList } from "./screens/list.mjs";
 import { addActions, addHead, drawAdd, redrawAdd, wireAdd } from "./screens/additem.mjs";
+import { applyTextSize, keepAwake } from "./phone.mjs";
+import { deptActions, wireDepts } from "./screens/depts.mjs";
+import { closeOpening, showOpening } from "./loader.mjs";
+import { APP_NAME } from "./version.mjs";
 import { drawPast, pastActions, pastHead } from "./screens/past.mjs";
 import { drawEdit, dropDept, editActions, editFoot, editHead, wireEdit } from "./screens/editlist.mjs";
 import { drawSettings, settingsActions, settingsHead, wireSettings } from "./screens/settings.mjs";
@@ -28,7 +32,7 @@ registerScreen("past", drawPast, { head: pastHead, bare: true });
 registerScreen("data", drawSettings, { head: settingsHead });
 
 /* every button names its action in data-act */
-var actions = Object.assign({ "shop-pick": function () { pickShop(); } }, checkActions, productActions, listsActions, listActions, addActions, pastActions, editActions, settingsActions);
+var actions = Object.assign({ "shop-pick": function () { pickShop(); } }, checkActions, productActions, listsActions, listActions, addActions, pastActions, deptActions, editActions, settingsActions);
 /* The app opens on the lists; on the list itself, for someone who was in one. */
 var KEY_LAST = "familyLists.lastScreen";
 function show(address) {
@@ -48,7 +52,7 @@ window.addEventListener("hashchange", function () { if (location.hash.slice(1) !
 
 /* a change from another phone waits for the finger to lift */
 var late = false;
-function sharedChanged() { if (gestureBusy()) late = true; else redrawShared(); }
+function sharedChanged() { if (family.status !== "loading") closeOpening(); if (gestureBusy()) late = true; else redrawShared(); }
 wireGestures({
   remove: removeItem,
   move: function (from, to, after) {
@@ -59,14 +63,16 @@ wireGestures({
 });
 
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-wireDialogs(); wireForms(); wireCheck(); wireProducts(); wireList(); wireAdd(); wireEdit(); wireSettings();
+wireDialogs(); wireForms(); wireCheck(); wireProducts(); wireList(); wireAdd(); wireEdit(); wireDepts(); wireSettings();
+applyTextSize();
 load();
 loadCompare();
 startFamily(sharedChanged);
 show(location.hash.slice(1) || (lsGet(KEY_SIGNED) ? lsGet(KEY_LAST) : ""));
+if (family.status === "loading" && /^(stores|list)$/.test(view.screen)) showOpening(APP_NAME);
 focusField("c0price");
 /* a product ticked hours ago moves to "bought before" while the app stays open */
-document.addEventListener("visibilitychange", function () { if (!document.hidden && family.status === "ready") sharedChanged(); });
+document.addEventListener("visibilitychange", function () { if (!document.hidden) keepAwake(view.screen === "list" || view.screen === "add"); if (!document.hidden && family.status === "ready") sharedChanged(); });
 
 window.__selftest = function () {
   var r = runSelfTest();

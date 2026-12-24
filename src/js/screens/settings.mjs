@@ -5,8 +5,9 @@ import { ageLabel, esc, shortDate, todayISO } from "../format.mjs";
 import { SCHEMA_VERSION, mergeInto, normalizeState, validateImport } from "../schema.mjs";
 import { KEY_BACKUP, backupOverdue, currentShop, lastExportDate, lsGet, lsSet, markExported, setCurrentShop, store } from "../store.mjs";
 import { applyPerKilo, categories, categoryCounts, categoryExists, incompleteEntries, perKiloEntries, storeCounts, storeExists, storeKey, storeNames, view } from "../catalog.mjs";
-import { family, importOps, members, membersOps, nameOf, readLists } from "../family.mjs";
+import { family, importOps, members, membersOps, nameOf, ownDepts, readLists } from "../family.mjs";
 import { ask, askChoice, change, closeDialog, commit, el, icon, openDialog, openSheet, promptText, render, say, setScreen, titleBar } from "../ui.mjs";
+import { TEXT_SIZES, setTextSize, textSize } from "../phone.mjs";
 import { newCategory, newShop } from "../pickers.mjs";
 import { startFillQueue } from "../forms.mjs";
 
@@ -48,15 +49,29 @@ function applyListsIn() {
   if (change("הרשימות נוספו", ops)) setScreen("stores");
 }
 
+/* ---------- this phone's text size, and the family's departments ---------- */
+function textSizeHtml() {
+  return '<section class="card"><div><h2 id="textTitle">גודל הטקסט</h2><p class="hint">בטלפון הזה, ברשימות ובהגדרות. בבדיקת המחיר הגודל קבוע.</p></div><div class="segs segs--card" role="group" aria-labelledby="textTitle">' + TEXT_SIZES.map(function (t, i) {
+    return '<button type="button" id="text_' + t.id + '" data-act="text-size" data-n="' + t.id + '" aria-pressed="' + (textSize() === t.id) + '" style="font-size:' + (14 + i * 2) + 'px">' + t.label + "</button>";
+  }).join("") + "</div></section>";
+}
+function deptsHtml() {
+  var own = ownDepts(family.data);
+  return '<details class="card" data-keep="depts"' + (expanded.depts ? " open" : "") + "><summary>המחלקות שלנו (" + own.length + ')</summary><p class="hint">מחלקות שהוספתם לרשימות, למשל לחם או שתייה. כל המשפחה רואה אותן.</p><div class="rows">' + own.map(function (d) {
+    return '<button type="button" class="row" data-act="dept-own" data-n="' + esc(d) + '"><span class="row__text">' + esc(d) + "</span></button>";
+  }).join("") + '</div><button type="button" class="btn btn--full" id="deptAdd" data-act="dept-add">הוספה</button></details>';
+}
+
 var expanded = {};
 export function drawSettings() {
-  var missing = incompleteEntries().length, kilo = perKiloEntries().length, last = lastExportDate(), html = familyHtml();
+  var missing = incompleteEntries().length, kilo = perKiloEntries().length, last = lastExportDate(), html = familyHtml() + textSizeHtml();
   if (missing) html += '<section class="card"><div><h2>' + (missing === 1 ? "מחיר אחד לא משתתף בהשוואה" : missing + " מחירים לא משתתפים בהשוואה") + '</h2><p class="hint">חסר להם גודל אריזה, ולכן אי אפשר לדעת מה באמת זול.</p></div>' +
     (kilo ? '<button type="button" class="btn btn--primary btn--full" data-act="per-kilo">' + (kilo === 1 ? "מחיר אחד רשום" : kilo + " מהם רשומים") + " ״לקילו״. להשלים אותם</button>" : "") +
     '<button type="button" class="btn btn--full' + (kilo ? "" : " btn--primary") + '" data-act="fill-queue">השלמה אחד אחד</button></section>';
   html += '<section class="card"><div><h2>גיבוי המחירים</h2><p class="hint">המחירים נמצאים רק במכשיר הזה. ' + (last ? "הגיבוי האחרון: " + shortDate(last) + ", " + ageLabel(last) + "." : "עוד לא נשמר גיבוי.") + "</p></div>" +
     '<button type="button" class="btn btn--full' + (backupOverdue() ? " btn--primary" : "") + '" data-act="export">שמירת גיבוי לקובץ</button><button type="button" class="btn btn--full" data-act="import">טעינה מקובץ</button>' +
     (lsGet(KEY_BACKUP) ? '<button type="button" class="btn btn--full" data-act="restore">חזרה למצב שלפני הטעינה האחרונה</button>' : "") + "</section>";
+  if (family.status === "ready") html += deptsHtml();
   html += manage("shops", "חנויות", storeNames(), storeCounts(), "מחירים", "shop") + manage("cats", "קטגוריות", categories(), categoryCounts(), "מוצרים", "category");
   if (family.status === "ready" || family.status === "denied") html += '<button type="button" class="btn btn--full" data-act="family-out">יציאה מהחשבון</button>';
   return html + '<p class="hint">' + (family.kind === "demo" ? "גרסת ניסיון: הרשימות הן נתוני בדיקה ונשמרות רק כאן." : "הרשימות מסתנכרנות בין הטלפונים דרך Google.") + " המחירים נשארים בטלפון הזה.<br><bdi>" + APP_NAME + '</bdi> <span class="num">' + APP_VERSION + "</span>, מבנה נתונים " + SCHEMA_VERSION + "</p>";
@@ -141,6 +156,7 @@ function restore() {
 }
 
 export var settingsActions = {
+  "text-size": function (d) { setTextSize(d.n); render(); },
   "member-add": addMember, member: function (d) { openMember(d.m); }, "lists-in": openListsIn, "lists-file": function () { el("listsFile").click(); },
   "fill-queue": startFillQueue,
   "per-kilo": function () {

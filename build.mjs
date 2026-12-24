@@ -86,8 +86,8 @@ writeFileSync(join(OUT, "manifest.webmanifest"), JSON.stringify({
   scope: "./",
   display: "standalone",
   orientation: "portrait",
-  background_color: "#f6f0e6",
-  theme_color: "#f6f0e6",
+  background_color: "#e9ddc9",
+  theme_color: "#e9ddc9",
   icons: [
     { src: "./icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
     { src: "./icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }
@@ -167,7 +167,7 @@ const inlineManifest = "data:application/manifest+json," + encodeURIComponent(JS
   name: APP_NAME + " · קניות ומחירים",
   short_name: APP_NAME,
   lang: "he", dir: "rtl", display: "standalone",
-  background_color: "#f6f0e6", theme_color: "#f6f0e6",
+  background_color: "#e9ddc9", theme_color: "#e9ddc9",
   icons: [{ src: icon, sizes: "192x192", type: "image/png" }]
 }));
 

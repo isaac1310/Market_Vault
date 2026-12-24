@@ -2,9 +2,9 @@
    which can also be dragged on the list itself. */
 import { esc, uid } from "../format.mjs";
 import { storeNames, view } from "../catalog.mjs";
-import { DEPTS } from "../departments.mjs";
-import { allLists, deleteListOps, deptOrder, family, moveDeptOps, nameKey, newListOps } from "../family.mjs";
-import { ask, backBar, change, drawing, el, goBack, promptText, render, replaceScreen } from "../ui.mjs";
+import { deptArt } from "../departments.mjs";
+import { allLists, deleteListOps, deptOrder, family, moveDeptOps, nameKey, newListOps, ownDepts } from "../family.mjs";
+import { ask, backBar, change, drawing, el, goBack, icon, promptText, render, replaceScreen } from "../ui.mjs";
 import { familyNotice, gripBtn } from "./lists.mjs";
 import { goneHtml, listHere } from "./list.mjs";
 
@@ -19,9 +19,9 @@ export function drawEdit() {
     '<section class="group"><h2>חנויות</h2><div class="chips chips--wrap">' + knownShops().map(function (n) {
       return '<button type="button" class="chip" data-act="edit-shop" data-n="' + esc(n) + '" aria-pressed="' + (draft.stores.indexOf(n) > -1) + '">' + esc(n) + "</button>";
     }).join("") + '<button type="button" class="chip chip--more" data-act="edit-shop-new">חנות אחרת</button></div></section>' +
-    (isNew() ? "" : '<section class="group"><h2>סדר המחלקות</h2><p class="hint">גוררים לפי סדר ההליכה בחנות</p><div class="card card--list">' + deptOrder(listHere()).map(function (d) {
-      return '<div class="tilerow" data-key="dept|' + esc(d) + '"><div class="tilerow__main">' + drawing(DEPTS[d]) + "<b>" + esc(d) + "</b></div>" + gripBtn("dept_" + d, d) + "</div>";
-    }).join("") + '</div></section><button type="button" class="btn btn--danger btn--full" data-act="edit-delete">מחיקת הרשימה</button>');
+    (isNew() ? "" : '<section class="group"><h2>סדר המחלקות</h2><p class="hint">גוררים לפי סדר ההליכה בחנות</p><div class="card card--list">' + deptOrder(family.data, listHere()).map(function (d) {
+      return '<div class="tilerow" data-key="dept|' + esc(d) + '">' + (ownDepts(family.data).indexOf(d) < 0 ? '<div class="tilerow__main">' + drawing(deptArt(d)) + "<b>" + esc(d) + "</b></div>" : '<button type="button" class="tilerow__main" data-act="dept-own" data-n="' + esc(d) + '">' + drawing(deptArt(d)) + "<b>" + esc(d) + "</b><small>שינוי</small></button>") + gripBtn("dept_" + d, d) + "</div>";
+    }).join("") + '</div><button type="button" class="btn btn--dashed" data-act="dept-add">' + icon("plus") + 'מחלקה חדשה</button></section><button type="button" class="btn btn--danger btn--full" data-act="edit-delete">מחיקת הרשימה</button>');
 }
 export function editFoot() { return ready() ? '<button type="button" class="btn btn--primary btn--grow" data-act="edit-save">שמירה</button>' : ""; }
 /* this phone's shops, and the ones the family already uses */

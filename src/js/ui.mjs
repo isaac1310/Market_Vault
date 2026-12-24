@@ -2,6 +2,7 @@
 import { esc } from "./format.mjs";
 import { APP_NAME } from "./version.mjs";
 import { brandMark } from "./bag.mjs";
+import { keepAwake } from "./phone.mjs";
 import { currentShop, save, setCurrentShop, store } from "./store.mjs";
 import { view } from "./catalog.mjs";
 import { normalizeState } from "./schema.mjs";
@@ -60,6 +61,7 @@ export function render() {
   el("tabbar").innerHTML = TABS.map(function (t) {
     return '<button type="button" id="tab_' + t[0] + '" data-screen="' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : "") + "><i>" + icon(t[0]) + "</i><span>" + t[1] + "</span></button>";
   }).join("");
+  keepAwake(view.screen === "list" || view.screen === "add");
   document.body.className = "on-" + view.screen + (scr.bare ? " bare" : "");
   el("head").innerHTML = scr.head();
   el("main").innerHTML = alerts() + scr.draw();

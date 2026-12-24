@@ -6,7 +6,6 @@ import { store } from "../store.mjs";
 import { categories, findProduct, storeKey, view } from "../catalog.mjs";
 import { priceVerdict, rankEntries, trendOf } from "../pricing.mjs";
 import { storeStats } from "../basket.mjs";
-import { deptFor } from "../departments.mjs";
 import { addOps, allLists, family, itemId, removeOps } from "../family.mjs";
 import { ask, brandBar, change, commit, el, icon, openSheet, render, setScreen } from "../ui.mjs";
 import { openEntry, openPaste, openProduct } from "../forms.mjs";
@@ -25,7 +24,7 @@ function onList(p, l) { var x = l && family.data.items[itemId(l.id, p.name)]; re
 function toggleOn(p, l) {
   var x = onList(p, l);
   if (x) change("הוסר מ" + l.name + ": " + p.name, removeOps(x));
-  else change("נוסף ל" + l.name + ": " + p.name, addOps(family.data, l.id, { name: p.name, cat: deptFor(p.name, p.category), unit: p.defaultUnit === "kg" || p.defaultUnit === "g" ? "ק״ג" : "" }, family.me));
+  else change("נוסף ל" + l.name + ": " + p.name, addOps(family.data, l.id, { name: p.name, cat: deptOf(family.data, p.name, p.category), unit: p.defaultUnit === "kg" || p.defaultUnit === "g" ? "ק״ג" : "" }, family.me));
 }
 
 export function drawProducts() {

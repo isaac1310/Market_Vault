@@ -6,6 +6,7 @@ import { pastPurchases } from "../sync.mjs";
 import { view } from "../catalog.mjs";
 import { backBar, change, goBack, icon, render, setScreen } from "../ui.mjs";
 import { bagArt } from "../bag.mjs";
+import { pageLoader } from "../loader.mjs";
 import { familyNotice } from "./lists.mjs";
 import { goneHtml, listHere } from "./list.mjs";
 
@@ -24,9 +25,9 @@ export function drawPast() {
   var l = listHere();
   if (!l) return goneHtml();
   if (trips.list !== view.arg) loadPast();
-  if (trips.state === "loading") return '<div class="empty" role="status"><p>טוענים…</p></div>';
+  if (trips.state === "loading") return pageLoader("טוענים את הקניות");
   if (trips.state === "failed") return '<div class="empty"><h2>לא הצלחנו לטעון את הקניות</h2><button type="button" class="btn btn--primary" data-act="past-retry">ניסיון נוסף</button></div>';
-  var shops = shopsOf(trips.rows, l, view.arg);
+  var shops = shopsOf(family.data, trips.rows, view.arg);
   if (!shops.length) return '<div class="empty">' + bagArt("bag--mid") + "<h2>עוד אין קניות קודמות</h2><p>כל מוצר שמסמנים ברשימה נשמר כאן, לפי תאריך.</p></div>";
   return familyNotice() + shops.map(shopHtml).join("") + '<p class="hint">כאן רואים את שלושת החודשים האחרונים.</p>';
 }
@@ -46,12 +47,12 @@ function shopHtml(s, i) {
           : '<button type="button" class="item__main" data-act="past-one" data-d="' + s.day + '" data-n="' + esc(p.name) + '" aria-label="' + esc(p.name) + ', החזרה לרשימה">' + text + '<span class="dot dot--add">' + icon("plus") + "</span></button>";
       }).join("")) + "</section>";
 }
-function shopOn(day) { return shopsOf(trips.rows, listHere(), view.arg).filter(function (s) { return s.day === Number(day); })[0]; }
+function shopOn(day) { return shopsOf(family.data, trips.rows, view.arg).filter(function (s) { return s.day === Number(day); })[0]; }
 export var pastActions = {
   "past-open": function () { trips = { list: "", state: "", rows: [] }; setScreen("past/" + view.arg); },
   "past-back": function () { goBack("list/" + view.arg); },
   "past-retry": function () { loadPast(); render(); },
-  "past-day": function (d) { var first = shopsOf(trips.rows, listHere(), view.arg)[0].day === Number(d.d); openDays[d.d] = !(d.d in openDays ? openDays[d.d] : first); render(); },
+  "past-day": function (d) { var first = shopsOf(family.data, trips.rows, view.arg)[0].day === Number(d.d); openDays[d.d] = !(d.d in openDays ? openDays[d.d] : first); render(); },
   "past-one": function (d) {
     var p = shopOn(d.d).items.filter(function (x) { return x.name === d.n; });
     change("חזר לרשימה: " + d.n, addManyOps(family.data, view.arg, p, family.me, Date.now()));

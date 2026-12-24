@@ -10,7 +10,7 @@ import { adoptBasis, checkPrice, median, priceVerdict, rankEntries, trendOf, usu
 import { basketFor, basketRanking, bestSplit, storeStats } from "./basket.mjs";
 import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit, startOffer } from "./compare.mjs";
 import { parseProductPaste } from "./paste.mjs";
-import { CART_MS, addManyOps, addOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, tapOps, viewOf } from "./family.mjs";
+import { CART_MS, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, tapOps, viewOf } from "./family.mjs";
 import { DEPT_NAMES, deptFor, guessDept } from "./departments.mjs";
 
 export function snap(qty, size, unit, price, date, isSale) {
@@ -597,7 +597,7 @@ export function selfTests() {
   });
   t("קניות קודמות — לפי יום, החדש קודם, ורק של הרשימה הזאת", function () {
     var d = familyOf([]), buy = function (l, n, at) { return { list: l, name: n, cat: guessDept(n), qty: 1, unit: "יח׳", by: "me", at: at }; }, day = 86400000;
-    var s = shopsOf([buy("a", "חלב", NOW - 7 * day), buy("a", "גזר", NOW), buy("a", "לחם", NOW), buy("b", "שמפו", NOW)], d.lists.a, "a");
+    var s = shopsOf(d, [buy("a", "חלב", NOW - 7 * day), buy("a", "גזר", NOW), buy("a", "לחם", NOW), buy("b", "שמפו", NOW)], "a");
     return s.length === 2 && s[0].items.map(function (x) { return x.name; }).join() === "גזר,לחם" && s[1].items[0].name === "חלב" && s[0].day > s[1].day;
   });
   t("קניות קודמות — החזרת קנייה שלמה מדלגת על מה שברשימה ועל מה שבעגלה עכשיו", function () {
@@ -606,6 +606,21 @@ export function selfTests() {
     var ops = addManyOps(d, "a", [{ name: "חלב" }, { name: "לחם" }, { name: "גזר" }, { name: "ביצים", qty: 2 }, { name: "ביצים" }], "me", NOW);
     applyOps(d, ops);
     return ops.length === 2 && d.items[id("לחם")].boughtAt === NOW && d.items[id("גזר")].boughtAt === 0 && d.items[id("ביצים")].qty === 2;
+  });
+  t("מחלקה שלנו — שתייה מושכת אליה את מה שחיכה באחר, וגם מוצרים חדשים", function () {
+    var d = familyOf(["מיץ תפוזים", "אורז", "חלב"]); applyOps(d, addDeptOps(d, "שתייה"));
+    applyOps(d, addOps(d, "a", { name: "סודה" }, "me"));
+    var cat = function (n) { return d.items[itemId("a", n)].cat; }, order = deptOrder(d, d.lists.a);
+    return cat("מיץ תפוזים") === "שתייה" && cat("סודה") === "שתייה" && cat("אורז") === "אחר" && cat("חלב") === "מוצרי חלב" && order[order.length - 1] === "אחר" && order[order.length - 2] === "שתייה" && deptOf(d, "חלבה") === "אחר";
+  });
+  t("מחלקה שלנו — שם אחר עובר למוצרים ולסדר, ביטול מחזיר, ומחיקה לא מוחקת מוצרים", function () {
+    var d = familyOf(["נרות", "לחם"]); applyOps(d, addDeptOps(d, "חגים"));
+    applyOps(d, [{ col: "items", id: itemId("a", "נרות"), patch: { cat: "חגים" } }]); applyOps(d, moveDeptOps(d, "a", "חגים", DEPT_NAMES[0], false));
+    var ops = renameDeptOps(d, "חגים", "חג"), back = invertOps(d, ops), was = JSON.stringify(d);
+    applyOps(d, ops); var renamed = viewOf(d, "a", NOW).groups[0].dept === "חג" && ownDepts(d).join() === "חג";
+    applyOps(d, back); var undone = JSON.stringify(d) === was;
+    applyOps(d, deleteDeptOps(d, "חגים"));
+    return renamed && undone && d.items[itemId("a", "נרות")].cat === "ניקיון ובית" && !ownDepts(d).length && deptOrder(d, d.lists.a).indexOf("חגים") < 0;
   });
   t("ייבוא — רשימות מקובץ, עם כמות בסוגריים ומוצרים שכבר נקנו", function () {
     var file = JSON.stringify({ categories: [{ id: "c1", name: "Dairy" }], lists: [{ name: "סופר", items: [{ name: "חלב (2)", categoryId: "c1" }, { name: "לחם", crossedOff: true }] }] });
