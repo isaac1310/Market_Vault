@@ -7,6 +7,7 @@ export var FIREBASE = {
   projectId: "famcart-97a05",
   appId: "1:694526329412:web:2823b57795d1b43e2c3211"
 };
-/* Preview only: offer the lists with made-up data, kept on this device, next to
-   the real sign-in. Off before this reaches the family. */
-export var OFFER_DEMO = true;
+/* The test data is for trying a preview out; the family's own address never offers it. */
+var LIVE_HOST = "market-vault.vercel.app";
+export function offersDemo(host) { return host !== LIVE_HOST; }
+export var OFFER_DEMO = typeof location !== "undefined" && offersDemo(location.hostname);

@@ -11,6 +11,7 @@ import { basketFor, basketRanking, bestSplit, storeStats } from "./basket.mjs";
 import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit, startOffer } from "./compare.mjs";
 import { parseProductPaste } from "./paste.mjs";
 import { CART_MS, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, tapOps, viewOf } from "./family.mjs";
+import { offersDemo } from "./config.mjs";
 import { DEPT_NAMES, deptFor, guessDept } from "./departments.mjs";
 
 export function snap(qty, size, unit, price, date, isSale) {
@@ -621,6 +622,9 @@ export function selfTests() {
     applyOps(d, back); var undone = JSON.stringify(d) === was;
     applyOps(d, deleteDeptOps(d, "חגים"));
     return renamed && undone && d.items[itemId("a", "נרות")].cat === "ניקיון ובית" && !ownDepts(d).length && deptOrder(d, d.lists.a).indexOf("חגים") < 0;
+  });
+  t("נתוני בדיקה — מוצעים בתצוגה המקדימה, ולא בכתובת של המשפחה", function () {
+    return !offersDemo("market-vault.vercel.app") && offersDemo("market-vault-git-family-lists-aviente.vercel.app");
   });
   t("ייבוא — רשימות מקובץ, עם כמות בסוגריים ומוצרים שכבר נקנו", function () {
     var file = JSON.stringify({ categories: [{ id: "c1", name: "Dairy" }], lists: [{ name: "סופר", items: [{ name: "חלב (2)", categoryId: "c1" }, { name: "לחם", crossedOff: true }] }] });
