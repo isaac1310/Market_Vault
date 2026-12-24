@@ -1,0 +1,21 @@
+# v8.0.0 — family lists, new look, new name
+
+The logic suite covers the data. These need a person and a phone.
+
+## On an Android phone
+
+1. קניות, כניסה עם חשבון Google: Google's window opens, closes, and the lists appear. Try it in Chrome and in the installed app.
+2. Close the app and open it again: still signed in, and on the list you left.
+3. Add: type, press Enter; tap a suggestion. The keyboard opens by itself.
+4. Swipe a row left and right; a short swipe springs back. Scrolling never swipes.
+5. Drag a product by its handle, within a department, into another one, and past the edge of the screen.
+6. The phone's back button: from adding to the list, from the list to all lists, and closes an open sheet.
+7. Prices recorded before the update are all still there.
+
+## With a second phone
+
+1. Someone not on the family list sees "החשבון הזה עוד לא במשפחה" and nothing else.
+2. Add their Gmail in הגדרות. They press ניסיון נוסף and the lists appear.
+3. Tick, add and rename on one phone: the other shows it at once, with the right name.
+4. Undo a tick after the other person changed the quantity: the quantity stays.
+5. Flight mode: the list stays readable and changes are refused.

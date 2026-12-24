@@ -4,28 +4,48 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#161d1a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#e9ddc9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#2f2a22" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" href="./icon-192.png">
-<title>Market Vault · השוואת מחירים</title>
+<title>/*NAME*/ · קניות ומחירים</title>
 <style>/*STYLES*/</style>
 </head>
 <body>
-<header class="appbar">
-  <span class="brand">Market Vault</span>
-  <button type="button" class="shop-chip" id="shopChip" data-act="shop-pick"></button>
-</header>
-<nav class="tabbar" id="tabbar" aria-label="ניווט ראשי"></nav>
+<header id="head"></header>
 <main id="main"></main>
+<div id="foot"></div>
+<nav class="tabbar" id="tabbar" aria-label="ניווט ראשי"></nav>
 
 <dialog id="sheetDlg" aria-labelledby="sheetTitle">
   <div class="dlg__head"><h2 id="sheetTitle"></h2><button type="button" class="icon-btn" data-close aria-label="סגירה">✕</button></div>
   <div class="dlg__search" id="sheetSearchWrap"><input type="search" id="sheetSearch" placeholder="חיפוש" aria-label="חיפוש ברשימה" autocomplete="off"></div>
   <div class="dlg__scroll" id="sheetBody"></div>
+</dialog>
+
+<dialog id="itemDlg" aria-labelledby="iTitle"><form id="itemForm" novalidate>
+  <div class="dlg__head"><h2 id="iTitle"></h2><button type="button" class="icon-btn" data-close aria-label="סגירה">✕</button></div>
+  <div class="dlg__scroll dlg__pad">
+    <div class="stepper"><button type="button" class="round" data-act="item-less" aria-label="פחות">−</button><output id="iQty" class="num" aria-label="כמות"></output><button type="button" class="round" data-act="item-more" aria-label="עוד">+</button><select id="iUnit" aria-label="יחידת מידה"></select></div>
+    <div class="field"><label for="iNote">הערה</label><input id="iNote" maxlength="120" autocomplete="off" placeholder="מותג, גודל, או כל דבר שחשוב"></div>
+    <div class="field"><label for="iCat">מחלקה</label><select id="iCat"></select></div>
+    <div class="field"><label for="iName">שם המוצר</label><input id="iName" maxlength="60" autocomplete="off"></div>
+  </div>
+  <div class="dlg__foot"><button type="button" class="btn btn--danger" data-act="item-remove">מחיקה</button><button class="btn btn--primary btn--grow">שמירה</button></div>
+</form></dialog>
+
+<dialog id="listsDlg" aria-labelledby="listsTitle">
+  <div class="dlg__head"><h2 id="listsTitle">ייבוא מ-OurGroceries</h2><button type="button" class="icon-btn" data-close aria-label="סגירה">✕</button></div>
+  <div class="dlg__scroll dlg__pad">
+    <p class="hint">באתר OurGroceries נכנסים ל-Settings ולוחצים Export Data. פותחים את הקובץ שירד ובוחרים כאן את קובץ ה-JSON שבתוכו. אפשר גם להדביק מוצרים, אחד בשורה.</p>
+    <button type="button" class="btn btn--full" data-act="lists-file">בחירת קובץ</button>
+    <div class="field"><label for="listsText">או הדבקה</label><textarea id="listsText" rows="4" dir="auto"></textarea></div>
+    <div id="listsPreview" class="rows"></div>
+  </div>
+  <div class="dlg__foot"><button type="button" class="btn btn--primary btn--grow" id="listsApply">הוספה לרשימות</button></div>
 </dialog>
 
 <dialog id="productDlg" aria-labelledby="productDlgTitle"><form id="productForm" novalidate>
@@ -89,6 +109,7 @@
 
 <div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
+<input type="file" id="listsFile" accept=".json,.csv,.txt,application/json,text/plain,text/csv" hidden>
 <script>/*SCRIPT*/</script>
 </body>
 </html>

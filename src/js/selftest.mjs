@@ -10,6 +10,8 @@ import { adoptBasis, checkPrice, median, priceVerdict, rankEntries, trendOf, usu
 import { basketFor, basketRanking, bestSplit, storeStats } from "./basket.mjs";
 import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit, startOffer } from "./compare.mjs";
 import { parseProductPaste } from "./paste.mjs";
+import { CART_MS, addOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveItemOps, moveListOps, newListOps, readLists, stageOf, stepQty, suggest, tapOps, viewOf } from "./family.mjs";
+import { DEPT_NAMES, deptFor, guessDept } from "./departments.mjs";
 
 export function snap(qty, size, unit, price, date, isSale) {
   return { qty: qty, size: size, unit: unit, price: price, isSale: !!isSale, date: date || "2026-01-01", regularPrice: null };
@@ -536,8 +538,96 @@ export function selfTests() {
     });
   });
   t("תאריך — מוצג יום/חודש/שנה", function () { return shortDate("2026-07-02") === "02/07/26" && shortDate("") === ""; });
+  /* ---------- the family's lists ---------- */
+  t("רשימה — אותו מוצר לא נכנס פעמיים, גם ברווחים וברישיות אחרים", function () {
+    var d = familyOf(["חלב", "Cola"]);
+    return addOps(d, "a", { name: "  חלב " }, "me").length === 0 && addOps(d, "a", { name: "cola" }, "me").length === 0 && addOps(d, "b", { name: "חלב" }, "me").length === 1;
+  });
+  t("רשימה — לחיצה מכניסה לעגלה, שנייה מחזירה, והרכישה נרשמת ונמחקת", function () {
+    var d = familyOf(["חלב"]), id = itemId("a", "חלב"), first = tapOps(rowOf(d, id), "dana", NOW);
+    applyOps(d, first);
+    var inCart = stageOf(d.items[id], NOW) === "cart" && d.items[id].boughtBy === "dana" && d.items[id].times === 1;
+    var second = tapOps(rowOf(d, id), "me", NOW + 1000);
+    applyOps(d, second);
+    return inCart && first[1].col === "purchases" && second[1].del === true && second[1].id === first[1].id && stageOf(d.items[id], NOW) === "need" && d.items[id].times === 0;
+  });
+  t("רשימה — מה שבעגלה עובר לבד ל״קניתם בעבר״, ומשם לחיצה מחזירה לרשימה", function () {
+    var d = familyOf(["חלב"]), id = itemId("a", "חלב");
+    applyOps(d, tapOps(rowOf(d, id), "me", NOW));
+    var later = NOW + CART_MS, v = viewOf(d, "a", later), back = tapOps(rowOf(d, id), "dana", later);
+    applyOps(d, back);
+    return v.past.length === 1 && v.cart.length === 0 && back.length === 1 && viewOf(d, "a", later).need.length === 1 && d.items[id].by === "dana";
+  });
+  t("רשימה — ביטול מחזיר רק את מה שהשתנה, ולא דורס שינוי של מישהו אחר", function () {
+    var d = familyOf(["חלב", "לחם"]), id = itemId("a", "חלב"), ops = tapOps(rowOf(d, id), "me", NOW), back = invertOps(d, ops);
+    applyOps(d, ops);
+    d.items[id].note = "3 אחוז"; d.items[itemId("a", "לחם")].qty = 5; /* the other phone, meanwhile */
+    applyOps(d, back);
+    return d.items[id].boughtAt === 0 && d.items[id].note === "3 אחוז" && d.items[itemId("a", "לחם")].qty === 5;
+  });
+  t("רשימה — ביטול מחיקה מחזיר את הרשימה ואת כל המוצרים", function () {
+    var d = familyOf(["חלב", "לחם"]), was = JSON.stringify([d.lists.a, itemsIn(d, "a")]), ops = deleteListOps(d, "a"), back = invertOps(d, ops);
+    applyOps(d, ops);
+    var gone = !d.lists.a && !itemsIn(d, "a").length && !!d.lists.b;
+    applyOps(d, back);
+    return gone && JSON.stringify([d.lists.a, itemsIn(d, "a")]) === was;
+  });
+  t("רשימה — גרירה לפני, אחרי ולמחלקה אחרת", function () {
+    var d = familyOf(["גזר", "בצל", "לימון", "חזה עוף"]), id = function (n) { return itemId("a", n); };
+    var order = function () { return viewOf(d, "a", NOW).need.map(function (x) { return x.name; }).join(); };
+    applyOps(d, moveItemOps(d, id("לימון"), id("גזר"), false, "", NOW));
+    var first = order() === "לימון,גזר,בצל,חזה עוף";
+    applyOps(d, moveItemOps(d, id("לימון"), id("בצל"), true, "", NOW));
+    var second = order() === "גזר,בצל,לימון,חזה עוף";
+    applyOps(d, moveItemOps(d, id("גזר"), "", false, "בשר ועוף", NOW));
+    var meat = viewOf(d, "a", NOW).groups[1];
+    return first && second && meat.dept === "בשר ועוף" && meat.items[0].name === "גזר" && moveItemOps(d, id("גזר"), id("גזר"), true, "", NOW).length === 0;
+  });
+  t("רשימה — סדר הרשימות וסדר המחלקות", function () {
+    var d = familyOf(["גזר", "חלב"]);
+    applyOps(d, moveListOps(d, "b", "a", false));
+    applyOps(d, moveDeptOps(d, "a", "מוצרי חלב", DEPT_NAMES[0], false));
+    return d.lists.b.pos < d.lists.a.pos && viewOf(d, "a", NOW).groups[0].dept === "מוצרי חלב" && d.lists.a.depts.length === DEPT_NAMES.length;
+  });
+  t("רשימה — שינוי שם שומר על הכמות וההערה, ובלי שינוי לא נכתב כלום", function () {
+    var d = familyOf(["חלב"]), x = rowOf(d, itemId("a", "חלב")), same = editOps(d, x, x);
+    applyOps(d, editOps(d, x, { name: "חלב עיזים", qty: 2, unit: x.unit, note: "קרטון", cat: x.cat }));
+    var all = itemsIn(d, "a");
+    return same.length === 0 && all.length === 1 && all[0].name === "חלב עיזים" && all[0].qty === 2 && all[0].note === "קרטון" && all[0].id === itemId("a", "חלב עיזים");
+  });
+  t("רשימה — כמות: חצי קילו בכל לחיצה, לא יורדת לאפס, ״אריזה״ ביחיד", function () {
+    return stepQty({ qty: 1, unit: "ק״ג" }, 1) === 1.5 && stepQty({ qty: 0.5, unit: "ק״ג" }, -1) === 0.5 && stepQty({ qty: 1, unit: "יח׳" }, -1) === 1 && amountText({ qty: 1, unit: "אריזות" }) === "1 אריזה";
+  });
+  t("רשימה — חיפוש: מתחיל ב... קודם, בלי כפילויות עם המחירון", function () {
+    var d = familyOf(["חלב"]), r = suggest(d, [product("חלב", [], { category: "חלב" }), product("אורז חלבי", [])], "a", "חל", 8).map(function (x) { return x.name; });
+    return r[0] === "חלב" && r.filter(function (n) { return n === "חלב"; }).length === 1 && r.indexOf("אורז חלבי") > 0;
+  });
+  t("מחלקה — ניחוש לפי השם, ולפי קטגוריית המחירים כשהיא מוכרת", function () {
+    var want = { "אפונה קפואה": "קפואים", "מלפפון": "ירקות ופירות", "מלפפון חמוץ": "שימורים", "פילה טונה בשמן": "שימורים", "סבון כלים": "ניקיון ובית", "סבון גוף": "טואלטיקה", "מרכך כביסה": "כביסה", "חלב 3%": "מוצרי חלב", "דגני בוקר": "אחר", "משהו לא מוכר": "אחר" };
+    return Object.keys(want).every(function (n) { return guessDept(n) === want[n]; }) && deptFor("אנטריקוט", "בשר") === "בשר ועוף" && deptFor("משהו", "דגים") === "דגים";
+  });
+  t("ייבוא — רשימות מקובץ, עם כמות בסוגריים ומוצרים שכבר נקנו", function () {
+    var file = JSON.stringify({ categories: [{ id: "c1", name: "Dairy" }], lists: [{ name: "סופר", items: [{ name: "חלב (2)", categoryId: "c1" }, { name: "לחם", crossedOff: true }] }] });
+    var r = readLists(file, "x"), d = familyOf(["חלב"]), ops = importOps(d, r, "me", "n");
+    applyOps(d, ops);
+    var bread = d.items[itemId("a", "לחם")];
+    return r.length === 1 && r[0].items[0].qty === 2 && Object.keys(d.lists).length === 2 && itemsIn(d, "a").length === 2 && stageOf(bread, NOW) === "past" && importOps(d, r, "me", "n").length === 0;
+  });
+  t("ייבוא — טקסט רגיל, מוצר בכל שורה", function () {
+    var r = readLists("תפוחים (3)\n\n- לחם\n", "מיובא");
+    return r.length === 1 && r[0].name === "מיובא" && r[0].items.map(function (x) { return x.name + x.qty; }).join() === "תפוחים3,לחם1" && readLists("", "x").length === 0;
+  });
   return T;
 }
+var NOW = 1798100000000;
+/* two lists; the names go on the first */
+function familyOf(names) {
+  var d = emptyFamily();
+  applyOps(d, newListOps(d, "a", "סופר", [])); applyOps(d, newListOps(d, "b", "פארם", []));
+  names.forEach(function (n) { applyOps(d, addOps(d, "a", { name: n }, "me")); });
+  return d;
+}
+function rowOf(d, id) { return Object.assign({ id: id }, d.items[id]); }
 
 /* run fn against temporary offers without disturbing the user's inputs */
 function withCalc(offers, fn) {

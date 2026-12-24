@@ -1,0 +1,99 @@
+/* Two finger gestures on the lists: a row that swipes away, and a handle that
+   drags. Marked in the HTML with data-swipe="id", and with data-key="kind|id"
+   around a [data-grip]. Neither redraws anything while the finger is down. */
+import { el } from "./ui.mjs";
+
+var SWIPE_PX = 120, EDGE_PX = 70;
+var swipe = null, drag = null, justSwiped = false, settled = function () {};
+
+/* a redraw under the finger would drop what it holds */
+export function gestureBusy() { return !!(drag || (swipe && swipe.on)); }
+
+/* handlers.remove(id); handlers.move(fromKey, toKey, after); handlers.settled() */
+export function wireGestures(handlers) {
+  var main = el("main");
+  settled = handlers.settled;
+  main.addEventListener("pointerdown", function (ev) {
+    if (ev.button || swipe || drag) return;
+    var grip = ev.target.closest("[data-grip]"), row = ev.target.closest("[data-swipe]");
+    if (grip) startDrag(ev, grip);
+    else if (row) swipe = { row: row, id: row.dataset.swipe, pointer: ev.pointerId, x: ev.clientX, y: ev.clientY, dx: 0, on: false };
+  });
+  window.addEventListener("pointermove", function (ev) {
+    if (drag && ev.pointerId === drag.pointer) { drag.x = ev.clientX; drag.y = ev.clientY; aim(); return; }
+    if (!swipe || ev.pointerId !== swipe.pointer) return;
+    var dx = ev.clientX - swipe.x, dy = ev.clientY - swipe.y;
+    if (!swipe.on) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { swipe = null; return; } /* scrolling */
+      if (Math.abs(dx) < 10) return;
+      swipe.on = true; swipe.row.parentNode.classList.add("is-swiping");
+      try { swipe.row.setPointerCapture(swipe.pointer); } catch (e) { /* the finger already left */ }
+    }
+    swipe.dx = dx;
+    swipe.row.style.transform = "translateX(" + dx + "px)";
+    swipe.row.parentNode.classList.toggle("is-left", dx < 0);
+    swipe.row.parentNode.classList.toggle("is-ready", Math.abs(dx) > SWIPE_PX);
+  });
+  function end(ev, cancelled) {
+    if (drag && ev.pointerId === drag.pointer) { endDrag(cancelled ? null : handlers.move); return; }
+    if (!swipe || ev.pointerId !== swipe.pointer) return;
+    var s = swipe; swipe = null;
+    if (!s.on) return;
+    justSwiped = true; setTimeout(function () { justSwiped = false; }, 60); /* the click that follows is not a tap */
+    s.row.style.transform = ""; s.row.parentNode.classList.remove("is-swiping", "is-left", "is-ready");
+    if (!cancelled && Math.abs(s.dx) > SWIPE_PX) handlers.remove(s.id);
+    settled();
+  }
+  window.addEventListener("pointerup", function (ev) { end(ev, false); });
+  window.addEventListener("pointercancel", function (ev) { end(ev, true); });
+  document.addEventListener("click", function (ev) { if (justSwiped) { ev.stopPropagation(); ev.preventDefault(); } }, true);
+  main.addEventListener("contextmenu", function (ev) { if (ev.target.closest("[data-grip], [data-swipe]")) ev.preventDefault(); });
+  /* the same moves from a keyboard: up and down on the handle */
+  main.addEventListener("keydown", function (ev) {
+    var grip = ev.target.closest("[data-grip]"), step = ev.key === "ArrowUp" ? -1 : ev.key === "ArrowDown" ? 1 : 0;
+    if (!grip || !step) return;
+    ev.preventDefault();
+    var key = grip.closest("[data-key]").dataset.key, rows = rowsLike(key), next = rows[rows.findIndex(function (r) { return r.dataset.key === key; }) + step];
+    if (next) handlers.move(key, next.dataset.key, step > 0);
+  });
+}
+function kindOf(key) { return key.split("|")[0]; }
+function rowsLike(key) { return Array.prototype.filter.call(el("main").querySelectorAll("[data-key]"), function (r) { return kindOf(r.dataset.key) === kindOf(key); }); }
+
+function startDrag(ev, grip) {
+  var row = grip.closest("[data-key]"), box = row.getBoundingClientRect(), ghost = document.createElement("div");
+  ev.preventDefault();
+  ghost.className = "ghost"; ghost.textContent = grip.dataset.grip; ghost.setAttribute("aria-hidden", "true");
+  document.body.appendChild(ghost);
+  drag = { key: row.dataset.key, row: row, ghost: ghost, pointer: ev.pointerId, x: ev.clientX, y: ev.clientY, over: null, after: false, timer: setInterval(edge, 30) };
+  ghost.style.right = (document.documentElement.clientWidth - box.right + 8) + "px";
+  row.classList.add("is-dragged");
+  try { grip.setPointerCapture(ev.pointerId); } catch (e) { /* the finger already left */ }
+  aim();
+}
+function aim() {
+  drag.ghost.style.top = (drag.y - 60) + "px";
+  var at = document.elementFromPoint(drag.x, drag.y), row = at && at.closest("[data-key]"), kind = kindOf(drag.key);
+  if (row) {
+    var other = kindOf(row.dataset.key), box = row.getBoundingClientRect();
+    if (other === kind || (kind === "item" && other === "head")) {
+      clearMark();
+      drag.over = row; drag.after = other !== "head" && drag.y > box.top + box.height / 2;
+      if (row !== drag.row) row.classList.add(drag.after || other === "head" ? "mark-after" : "mark-before");
+    }
+  }
+}
+function clearMark() { if (drag.over) drag.over.classList.remove("mark-after", "mark-before"); }
+/* near the top or bottom of what is visible, the page scrolls under the finger */
+function edge() {
+  var top = el("head").getBoundingClientRect().bottom, bottom = Math.min(el("foot").getBoundingClientRect().top || innerHeight, el("tabbar").getBoundingClientRect().top || innerHeight, innerHeight);
+  var d = drag.y < Math.max(0, top) + EDGE_PX ? -9 : drag.y > bottom - EDGE_PX ? 9 : 0, was = window.scrollY;
+  if (d) { window.scrollBy(0, d); if (window.scrollY !== was) aim(); }
+}
+function endDrag(move) {
+  var d = drag, to = d.over && d.over !== d.row ? d.over.dataset.key : "";
+  clearInterval(d.timer); clearMark(); d.ghost.remove(); d.row.classList.remove("is-dragged");
+  drag = null;
+  if (move && to) move(d.key, to, d.after);
+  settled();
+}

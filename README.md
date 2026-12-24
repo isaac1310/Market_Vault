@@ -1,12 +1,17 @@
-# Market Vault · השוואת מחירים
+# famCart · קניות ומחירים
+
+(Called Market Vault until v7; the repo and the storage keys keep that name.)
 
 A one-handed, offline-first Hebrew (RTL) price checker. Standing at the shelf:
 pick the product, type the price, read one word — **מחיר טוב**, **מחיר רגיל** or
 **יקר**. Prices are always compared **per unit** (₪ per 100g / kg / L / unit), so
 a bigger pack never wins just by looking cheaper at the till.
 
-No framework, no dependencies, no network calls at runtime. Data lives in the
-browser's `localStorage` on one device and is never uploaded.
+It also holds the family's shared shopping lists: everyone sees a change at once.
+
+No framework and no build dependencies. Prices live in the browser's
+`localStorage` on one device and are never uploaded. The lists live in Firebase
+(Firestore, Google sign-in); nothing of it loads until someone opens the lists.
 
 ## The home screen — בדיקה
 
@@ -24,7 +29,43 @@ browser's `localStorage` on one device and is never uploaded.
   nothing to compare to, the app says so instead of guessing.
 - "השוואה לאריזה נוספת" compares two or three packs with each other.
 
-History, the shopping list and data tidying live on the other tabs.
+History, the family's lists and data tidying live on the other tabs.
+
+## The family's lists — קניות
+
+- Two halves: **רשימות** (shared) and **כל המוצרים** (this phone's prices).
+- One list screen, no shopping mode: a tap puts a product in the cart, a second
+  tap takes it out. Four hours later it moves to "קניתם בעבר" by itself, where
+  one tap puts it back on the list. Nothing is ever "finished".
+- Swipe a row either way to remove it, drag the handle to reorder it or move it
+  to another department, tap the quantity to edit. Every one of these can be undone.
+- Undo writes the opposite of its own change only, so it never overwrites what
+  someone else did in the meantime. An item's id is made from its name, so two
+  phones adding the same product at once add it once.
+- No connection: the list can be read, and changes are refused with a message.
+
+### Firebase
+
+`src/js/config.mjs` names the project. The values are public by design; access
+is decided by `firestore.rules`, which is pasted by hand into the console with
+`OWNER_EMAIL` replaced. The web addresses the app runs on must be listed under
+Authentication → Settings → Authorized domains.
+
+Everything sits under one document, `families/home` (`emails`, `names`), in
+`lists`, `items` and `purchases`. `purchases` is written on every tick for a
+history screen later on; nothing reads it yet.
+
+`assets/firebase.js` is the vendored SDK (firebase 13.5.1). To rebuild it, bundle
+this with `esbuild --bundle --minify --format=esm --target=chrome100`:
+
+```js
+export { initializeApp } from "firebase/app";
+export { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, connectAuthEmulator } from "firebase/auth";
+export { initializeFirestore, memoryLocalCache, collection, doc, getDoc, setDoc, onSnapshot, writeBatch, deleteField, connectFirestoreEmulator } from "firebase/firestore";
+```
+
+The basket comparison across shops (`basketRanking`, `bestSplit`) has no screen
+since v8; the logic and its checks are kept for a later version.
 
 ## Files
 
@@ -34,9 +75,12 @@ History, the shopping list and data tidying live on the other tabs.
 | `src/styles/` | `fonts.css`, and `app.css`: one design, light and dark |
 | `src/js/units, format, schema, seed, store` | Units, text, data format and migrations, localStorage |
 | `src/js/catalog, pricing, basket, compare, paste` | The logic. No DOM access |
-| `src/js/ui, pickers, forms, screens/` | Drawing, dialogs and the four screens |
+| `src/js/family, departments` | The lists: data, changes, undo, search, import, departments. No DOM, no network |
+| `src/js/sync, config, demo` | Where the lists come from: Firebase, or test data on the device |
+| `src/js/ui, gestures, pickers, forms, bag, screens/` | Drawing, dialogs, swipe and drag, and the screens |
+| `firestore.rules` | Who may read and write the lists |
 | `src/js/selftest.mjs` | The logic suite |
-| `assets/` | Icons and the self-hosted IBM Plex Sans Hebrew subsets |
+| `assets/` | Icons, the self-hosted Rubik subsets, and the vendored Firebase SDK |
 | `build.mjs` | Runs the suite, joins the modules, writes `deploy/` and `vault-mart.html` |
 | `tests/` | `run.mjs` runs the suite in Node; the test plans are the human pass |
 | `docs/`, `ENHANCEMENT-PLAN.md`, `UI-TEST-PLAN.md` | History: reviews and plans for v7.0 and earlier |
@@ -79,6 +123,9 @@ Both are shown at the bottom of הגדרות.
 | `priceTracker.lastExport` | Date of the last saved backup |
 | `priceTracker.calc` | The unfinished check: packs and product |
 | `priceTracker.v2.backup` | Auto-backup taken before any import |
+| `familyLists.signedIn` | `1` once signed in, `demo` while trying the test data |
+| `familyLists.lastScreen` | Where to open next time |
+| `familyLists.demo` | The test data |
 
 Current shop and the unfinished check are deliberately **outside** the app state, so
 export, import and migration never touch them. v7.0 also wrote `priceTracker.theme`

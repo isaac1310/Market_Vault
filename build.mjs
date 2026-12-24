@@ -1,4 +1,4 @@
-/* Build Market Vault from src/. No dependencies.
+/* Build famCart from src/. No dependencies.
  *
  *   src/index.html + src/styles/ + src/js/  ──┬──> deploy/index.html  (+ sw.js, manifest, icons, fonts)
  *                                             └──> vault-mart.html    (standalone: one file)
@@ -11,6 +11,7 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, rmSync } from "node:fs";
 import { join, dirname, normalize } from "node:path";
 import { runLogicTests } from "./tests/run.mjs";
+import { APP_NAME } from "./src/js/version.mjs";
 
 const OUT = "deploy";
 const ASSETS = "assets";
@@ -52,6 +53,7 @@ const script = bundle("src/js/main.mjs");
 new Function(script);
 const styles = ["fonts", "app"].map((n) => readFileSync(`src/styles/${n}.css`, "utf8")).join("\n");
 const app = readFileSync("src/index.html", "utf8")
+  .replace("/*NAME*/", () => APP_NAME)
   .replace("/*STYLES*/", () => "\n" + styles)
   .replace("/*SCRIPT*/", () => "\n" + script + "\n");
 
@@ -61,7 +63,8 @@ mkdirSync(join(OUT, "fonts"), { recursive: true });
 /* ---- 1. hosted build ---- */
 writeFileSync(join(OUT, "index.html"), app);
 
-for (const f of ["icon-192.png", "icon-512.png"]) copyFileSync(join(ASSETS, f), join(OUT, f));
+/* firebase.js is the vendored SDK the lists load when someone signs in: see README */
+for (const f of ["icon-192.png", "icon-512.png", "firebase.js"]) copyFileSync(join(ASSETS, f), join(OUT, f));
 const fonts = readdirSync(join(ASSETS, "fonts")).filter((f) => f.endsWith(".woff2"));
 
 /* Every font the CSS points at must exist. A dangling @font-face does not
@@ -75,16 +78,16 @@ if (unreferenced.length) console.warn("  ! fonts present but unreferenced by any
 for (const f of fonts) copyFileSync(join(ASSETS, "fonts", f), join(OUT, "fonts", f));
 
 writeFileSync(join(OUT, "manifest.webmanifest"), JSON.stringify({
-  name: "Market Vault · השוואת מחירים",
-  short_name: "Market Vault",
+  name: APP_NAME + " · קניות ומחירים",
+  short_name: APP_NAME,
   lang: "he",
   dir: "rtl",
   start_url: "./",
   scope: "./",
   display: "standalone",
   orientation: "portrait",
-  background_color: "#f4f6f5",
-  theme_color: "#f4f6f5",
+  background_color: "#f6f0e6",
+  theme_color: "#f6f0e6",
   icons: [
     { src: "./icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
     { src: "./icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }
@@ -93,7 +96,7 @@ writeFileSync(join(OUT, "manifest.webmanifest"), JSON.stringify({
 
 /* the precache list is derived from the files actually present, so fonts can
    be added or removed without anyone remembering to edit the worker */
-const precache = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"]
+const precache = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./firebase.js"]
   .concat(fonts.map((f) => "./fonts/" + f));
 
 writeFileSync(join(OUT, "sw.js"), `"use strict";
@@ -161,10 +164,10 @@ self.addEventListener("fetch", function (ev) {
 /* ---- 2. standalone build ---- */
 const icon = "data:image/png;base64," + readFileSync(join(ASSETS, "icon-192.png")).toString("base64");
 const inlineManifest = "data:application/manifest+json," + encodeURIComponent(JSON.stringify({
-  name: "Market Vault · השוואת מחירים",
-  short_name: "Market Vault",
+  name: APP_NAME + " · קניות ומחירים",
+  short_name: APP_NAME,
   lang: "he", dir: "rtl", display: "standalone",
-  background_color: "#f4f6f5", theme_color: "#f4f6f5",
+  background_color: "#f6f0e6", theme_color: "#f6f0e6",
   icons: [{ src: icon, sizes: "192x192", type: "image/png" }]
 }));
 

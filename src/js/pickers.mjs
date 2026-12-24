@@ -4,6 +4,7 @@ import { currentShop, setCurrentShop, store } from "./store.mjs";
 import { cur } from "./units.mjs";
 import { categories, categoryExists, productNameTaken, storeCounts, storeExists, storeKey, storeNames } from "./catalog.mjs";
 import { compare } from "./compare.mjs";
+import { family, nameKey } from "./family.mjs";
 import { commit, el, openSheet, promptText, render } from "./ui.mjs";
 
 export function newShop() {
@@ -29,13 +30,14 @@ export function pickShop(then) {
   openSheet("באיזו חנות קונים עכשיו?", items);
 }
 
-/* on the shopping list first, then what this shop is known to sell, then most recent */
+/* on a family list first, then what this shop is known to sell, then most recent */
 export function likelyProducts() {
-  var shop = storeKey(currentShop());
+  var shop = storeKey(currentShop()), wanted = {};
+  Object.keys(family.data.items).forEach(function (id) { var x = family.data.items[id]; if (!x.boughtAt) wanted[nameKey(x.name)] = 1; });
   function rank(p) {
     var last = p.entries.reduce(function (d, e) { return cur(e).date > d ? cur(e).date : d; }, "");
     var here = p.entries.some(function (e) { return storeKey(e.storeName) === shop; });
-    return (p.needed ? "2" : "1") + (here ? "2" : "1") + last;
+    return (wanted[nameKey(p.name)] ? "2" : "1") + (here ? "2" : "1") + last;
   }
   return store.state.products.map(function (p) { return { p: p, r: rank(p) }; })
     .sort(function (a, b) { return a.r < b.r ? 1 : a.r > b.r ? -1 : 0; }).map(function (x) { return x.p; });

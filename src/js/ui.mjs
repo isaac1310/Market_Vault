@@ -3,6 +3,8 @@ import { esc } from "./format.mjs";
 import { currentShop, save, setCurrentShop, store } from "./store.mjs";
 import { view } from "./catalog.mjs";
 import { normalizeState } from "./schema.mjs";
+import { family, invertOps } from "./family.mjs";
+import { sendOps } from "./sync.mjs";
 
 export function el(id) { return document.getElementById(id); }
 
@@ -14,46 +16,92 @@ var ICONS = {
   pin: '<path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.3"/>',
   back: '<path d="M9 5h11v14H9l-6-7zM12 9.5l5 5M17 9.5l-5 5"/>',
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.2"/>',
-  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>'
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="2.4"/>',
+  plus: '<path d="M12 5v14M5 12h14" stroke-width="2.4"/>',
+  minus: '<path d="M5 12h14" stroke-width="2.4"/>',
+  prev: '<path d="M9 5l7 7-7 7" stroke-width="2.2"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  down: '<path d="M6 9l6 6 6-6" stroke-width="2.8"/>',
+  grip: '<path d="M5 9h14M5 15h14"/>',
+  bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'
 };
+/* a drawing given as one path: departments and kinds of list */
+export function drawing(path) { return '<span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="' + path + '"/></svg></span>'; }
 export function icon(name) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + "</svg>"; }
 
 /* ---------- screens ---------- */
-var TABS = [["compare", "בדיקה"], ["products", "מוצרים"], ["stores", "קניות"], ["data", "הגדרות"]];
+/* Three tabs. The lists and the catalogue share one, and a list with its own
+   screens stays under it. */
+var TABS = [["compare", "בדיקה"], ["stores", "קניות"], ["data", "הגדרות"]];
 var screens = {};
-export function registerScreen(id, draw) { screens[id] = draw; }
+/* draw() is the body. more: head() and foot() around it, bare = no tab bar,
+   quiet() = redraw only this much when someone else changes a list, because
+   the user is typing here. */
+export function registerScreen(id, draw, more) { screens[id] = Object.assign({ draw: draw, head: function () { return ""; }, foot: function () { return ""; } }, more); }
+export function titleBar(title, end) { return '<div class="bar bar--title"><h1>' + title + "</h1>" + (end || "") + "</div>"; }
+export function backBar(title, sub, act, end, iconName, label) {
+  return '<div class="bar"><button type="button" class="icon-btn" data-act="' + act + '" aria-label="' + (label || "חזרה") + '">' + icon(iconName || "prev") + '</button><div class="bar__text"><h1>' + title + "</h1>" + (sub ? "<small>" + sub + "</small>" : "") + "</div>" + (end || "") + "</div>";
+}
+/* the shop you are in, on the price check only */
+export function shopChip() {
+  var shop = currentShop();
+  return '<button type="button" class="shop-chip" id="shopChip" data-act="shop-pick" aria-label="' + (shop ? "החנות הנוכחית: " + esc(shop) + ". החלפה" : "בחירת חנות נוכחית") + '">' + icon("pin") + "<span>" + (shop ? esc(shop) : "באיזו חנות?") + "</span></button>";
+}
 
 export function render() {
   /* the whole screen is redrawn, so put keyboard focus back where it was */
-  var focused = document.activeElement && document.activeElement.id;
+  var focused = document.activeElement && document.activeElement.id, scr = screens[view.screen], tab = view.screen === "compare" || view.screen === "data" ? view.screen : "stores";
   el("tabbar").innerHTML = TABS.map(function (t) {
-    return '<button type="button" id="tab_' + t[0] + '" data-screen="' + t[0] + '"' + (view.screen === t[0] ? ' aria-current="page"' : "") + ">" + icon(t[0]) + "<span>" + t[1] + "</span></button>";
+    return '<button type="button" id="tab_' + t[0] + '" data-screen="' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : "") + "><i>" + icon(t[0]) + "</i><span>" + t[1] + "</span></button>";
   }).join("");
-  var shop = currentShop();
-  el("shopChip").innerHTML = icon("pin") + "<span>" + (shop ? esc(shop) : "באיזו חנות?") + "</span>";
-  el("shopChip").setAttribute("aria-label", shop ? "החנות הנוכחית: " + shop + ". החלפה" : "בחירת חנות נוכחית");
-  document.body.classList.toggle("on-check", view.screen === "compare");
-  el("main").innerHTML = alerts() + screens[view.screen]();
+  document.body.className = "on-" + view.screen + (scr.bare ? " bare" : "");
+  el("head").innerHTML = scr.head();
+  el("main").innerHTML = alerts() + scr.draw();
+  el("foot").innerHTML = scr.foot();
   var again = focused && el(focused);
   if (again && document.activeElement !== again) again.focus({ preventScroll: true });
+}
+/* a change that did not come from this screen: from another phone, or a late save */
+export function redrawShared() {
+  if (view.screen === "compare") return; /* shows nothing shared, and may be mid-typing */
+  var quiet = screens[view.screen].quiet;
+  if (quiet) quiet(); else render();
 }
 function alerts() {
   if (store.saveFailed) return '<div class="notice" role="alert"><p><b>השינויים לא נשמרו במכשיר.</b> הם יאבדו כשהדף ייסגר. כדאי לשמור עותק עכשיו.</p><button type="button" class="btn" data-act="export">שמירת עותק</button></div>';
   if (store.note) return '<div class="notice" role="alert"><p>' + esc(store.note) + '</p><button type="button" class="btn" data-act="note-close">הבנתי</button></div>';
   return "";
 }
-export function setScreen(id) {
-  if (id === "calc") id = "compare"; /* old bookmarks */
-  var next = screens[id] ? id : "compare", moved = next !== view.screen;
-  view.screen = next;
+/* An address is a screen, or a screen and what it is about: "list/super".
+   `trail` mirrors the browser's history, so a back arrow in the app and the
+   phone's own back button end in the same place. */
+var trail = [], scrolls = {};
+export function setScreen(address) {
+  var parts = String(address || "").split("/"), id = parts[0] === "calc" ? "compare" : parts[0]; /* old bookmarks */
+  if (!screens[id]) { id = "compare"; parts = [id]; }
+  var arg = parts.slice(1).join("/"), next = arg ? id + "/" + arg : id, moved = next !== view.address;
+  var back = trail.length > 1 && trail[trail.length - 2] === next;
+  if (moved && view.address) scrolls[view.address] = window.scrollY;
+  view.screen = id; view.arg = arg; view.address = next;
+  if (back) trail.pop(); else if (trail[trail.length - 1] !== next) trail.push(next);
   if (location.hash.slice(1) !== next) location.hash = next;
   render();
-  if (moved) window.scrollTo(0, 0);
+  if (moved) window.scrollTo(0, back ? scrolls[next] || 0 : 0);
+}
+export function goBack(parent) {
+  if (trail.length > 1 && trail[trail.length - 2] === parent) history.back(); else replaceScreen(parent);
+}
+/* go there without leaving this screen behind in the history */
+export function replaceScreen(address) {
+  trail.pop();
+  history.replaceState(null, "", "#" + address);
+  setScreen(address);
 }
 
 /* ---------- changing data ----------
    Every edit goes through here: keep an undo copy, change, save, redraw, and
-   only say it worked if it reached the device. */
+   only say it worked if it reached the device. The family's lists have their own
+   way in, change(), below. */
 export function commit(label, change) {
   var before = { json: JSON.stringify(store.state), shop: currentShop() };
   change();
@@ -62,7 +110,7 @@ export function commit(label, change) {
   store.undo = label ? before : null;
   hideToast();
   render();
-  if (ok && label) toast(label, true);
+  if (ok && label) toast(label, undo, 7000);
   return ok;
 }
 function undo() {
@@ -72,12 +120,23 @@ function undo() {
   store.undo = null;
   save(); hideToast(); render();
 }
-var toastTimer = null;
-export function toast(text, canUndo) {
+/* Change the shared lists. Undo writes the opposite of these writes and nothing
+   more, so what someone else changed meanwhile stays. */
+export function change(label, ops) {
+  if (!ops.length) return false;
+  if (!family.online) { toast("אין חיבור לאינטרנט, ולכן השינוי לא נשמר."); return false; }
+  var back = invertOps(family.data, ops);
   hideToast();
-  el("toast").innerHTML = '<div class="toast"><span>' + esc(text) + "</span>" + (canUndo ? '<button type="button" id="undoBtn">ביטול</button>' : "") + "</div>";
-  if (canUndo) el("undoBtn").addEventListener("click", undo);
-  toastTimer = setTimeout(hideToast, 7000);
+  sendOps(ops).catch(function () { toast("השינוי לא נשמר. כדאי לנסות שוב."); });
+  if (label) toast(label, function () { change("", back); hideToast(); });
+  return true;
+}
+var toastTimer = null;
+export function toast(text, onUndo, ms) {
+  hideToast();
+  el("toast").innerHTML = '<div class="toast"><span>' + esc(text) + "</span>" + (onUndo ? '<button type="button" id="undoBtn">ביטול</button>' : "") + "</div>";
+  if (onUndo) el("undoBtn").addEventListener("click", onUndo);
+  toastTimer = setTimeout(hideToast, ms || 5000);
 }
 function hideToast() { clearTimeout(toastTimer); el("toast").innerHTML = ""; }
 
@@ -124,7 +183,7 @@ export function openSheet(title, items) {
   sheetItems = items;
   el("sheetTitle").textContent = title;
   el("sheetSearch").value = "";
-  el("sheetSearchWrap").hidden = items.length < 10;
+  el("sheetSearchWrap").hidden = items.filter(function (it) { return it.html == null && !it.keep; }).length < 10;
   drawSheet();
   openDialog(el("sheetDlg"));
 }

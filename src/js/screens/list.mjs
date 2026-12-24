@@ -1,0 +1,98 @@
+/* One list, at home and in the shop alike. A tap puts a product in the cart, a
+   second tap takes it out; there is no shopping mode and nothing to finish. */
+import { esc } from "../format.mjs";
+import { DEPTS, DEPT_NAMES } from "../departments.mjs";
+import { LIST_UNITS, amountText, editOps, family, itemId, moveItemOps, nameOf, removeOps, stepQty, tapOps, viewOf } from "../family.mjs";
+import { view } from "../catalog.mjs";
+import { backBar, change, closeDialog, drawing, el, goBack, icon, openDialog, render, toast } from "../ui.mjs";
+import { bagArt } from "../bag.mjs";
+import { familyGate, familyNotice, gripBtn } from "./lists.mjs";
+
+var PAST_SHOWN = 12, allPast = "";
+/* the list on screen, or null when it is gone or has not arrived */
+export function listHere() { return family.status === "ready" && family.data.lists[view.arg] || null; }
+export function goneHtml() {
+  return familyGate() || '<div class="empty">' + bagArt("bag--mid") + '<h2>הרשימה כבר לא קיימת</h2><button type="button" class="btn btn--primary" data-screen="stores">לכל הרשימות</button></div>';
+}
+
+export function listHead() {
+  var l = listHere();
+  if (!l) return backBar("רשימה", "", "list-back");
+  var v = viewOf(family.data, view.arg, Date.now()), left = v.need.length;
+  return backBar(esc(l.name), esc(l.stores.join(", ")), "list-back",
+      '<button type="button" class="icon-btn" data-screen="compare" aria-label="בדיקת מחיר">' + icon("compare") + '</button><button type="button" class="btn btn--head" data-screen="edit/' + view.arg + '">עריכה</button>') +
+    (v.cart.length ? '<div class="progress"><div><b class="num">' + v.cart.length + " מתוך " + v.total + " בעגלה, " + v.pct + "%</b><span>" + (!left ? "הכול בעגלה" : left === 1 ? "נשאר מוצר אחד" : "נשארו " + left + " מוצרים") +
+      '</span></div><div class="progress__track" role="progressbar" aria-label="התקדמות הקנייה" aria-valuenow="' + v.pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + v.pct + '%"></i></div></div>' : "");
+}
+export function drawList() {
+  var l = listHere();
+  if (!l) return goneHtml();
+  var v = viewOf(family.data, view.arg, Date.now()), past = allPast === view.arg ? v.past : v.past.slice(0, PAST_SHOWN), html = familyNotice();
+  if (!v.need.length) html += '<div class="empty">' + bagArt("bag--mid") + "<h2>" + (v.cart.length ? "הכול בעגלה" : "אין מה לקנות כרגע") + "</h2><p>" + (v.cart.length ? "אין צורך לסיים. הרשימה נשמרת לבד." : "מוסיפים מוצר בכפתור למטה.") + "</p></div>";
+  html += v.groups.map(function (g) {
+    return '<section class="card card--list"><div class="dept" data-key="head|' + esc(g.dept) + '">' + drawing(DEPTS[g.dept]) + "<h2>" + esc(g.dept) + "</h2></div>" + g.items.map(needRow).join("") + "</section>";
+  }).join("");
+  if (v.cart.length) html += '<section class="card card--list"><div class="dept"><h2>כבר בעגלה</h2></div>' + v.cart.map(function (x) {
+    return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', החזרה לרשימה"><span class="dot dot--done">' + icon("check") + '</span><span class="item__text is-done">' + esc(x.name) + "</span><small>סימון: " + esc(nameOf(x.boughtBy)) + "</small></button>");
+  }).join("") + "</section>";
+  if (v.past.length) html += '<section class="card card--list"><div class="dept"><h2>קניתם בעבר</h2><small>לחיצה מחזירה לרשימה</small></div>' + past.map(function (x) {
+    return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', החזרה לרשימה"><span class="dot dot--add">' + icon("plus") + '</span><span class="item__text">' + esc(x.name) + "</span></button>");
+  }).join("") + (past.length < v.past.length ? '<button type="button" class="btn btn--text btn--full" data-act="past-all">עוד ' + (v.past.length - past.length) + "</button>" : "") + "</section>";
+  return html;
+}
+function slideRow(x, inside, key) {
+  return '<div class="item"' + (key ? ' data-key="' + esc(key) + '"' : "") + '><div class="item__bin" aria-hidden="true">' + icon("bin") + '<span>מחיקה</span></div><div class="item__slide" data-swipe="' + esc(x.id) + '">' + inside + "</div></div>";
+}
+function needRow(x) {
+  var other = x.by !== family.me;
+  return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', סימון שנקנה"><span class="dot"></span><span class="item__text">' + esc(x.name) + (x.note ? "<small>" + esc(x.note) + "</small>" : "") + "</span>" +
+    (other ? '<span class="face" role="img" aria-label="נוסף על ידי ' + esc(nameOf(x.by)) + '">' + esc(nameOf(x.by).charAt(0).toUpperCase()) + "</span>" : "") + "</button>" +
+    '<button type="button" class="qty" id="qty_' + esc(x.id) + '" data-act="item-edit" data-i="' + esc(x.id) + '" aria-label="עריכת ' + esc(x.name) + ", " + esc(amountText(x)) + '"><span class="num">' + esc(amountText(x)) + icon("down") + "</span></button>" + gripBtn("grip_" + x.id, x.name), "item|" + x.id);
+}
+export function listFoot() {
+  return listHere() ? '<button type="button" class="btn btn--add" id="addItem" data-screen="add/' + view.arg + '"' + (family.online ? "" : " disabled") + ">" + icon("plus") + "הוספת מוצר</button>" : "";
+}
+
+/* ---------- actions ---------- */
+export function itemById(id) { return family.data.items[id] ? Object.assign({ id: id }, family.data.items[id]) : null; }
+export function removeItem(id) { var x = itemById(id); if (x) change("נמחק: " + x.name, removeOps(x)); }
+export function dropItem(from, to, after) {
+  var head = to.indexOf("head|") === 0, was = itemById(from), dept = head ? to.slice(5) : "";
+  if (!was) return;
+  var ops = moveItemOps(family.data, from, head ? "" : to.slice(5), after, dept, Date.now()), cat = ops.length && ops[0].patch.cat;
+  change(cat ? was.name + " עבר אל " + cat : "", ops);
+  if (el("grip_" + from)) el("grip_" + from).focus({ preventScroll: true });
+}
+var shown = null;
+export function openItem(x) {
+  shown = Object.assign({}, x);
+  el("iTitle").textContent = x.name;
+  el("iName").value = x.name; el("iNote").value = x.note;
+  el("iUnit").innerHTML = LIST_UNITS.map(function (u) { return "<option>" + u + "</option>"; }).join(""); el("iUnit").value = x.unit;
+  el("iCat").innerHTML = DEPT_NAMES.map(function (d) { return "<option>" + d + "</option>"; }).join(""); el("iCat").value = DEPTS[x.cat] ? x.cat : "אחר";
+  drawQty();
+  openDialog(el("itemDlg"), saveItem); /* closing keeps what was changed: there is nothing to confirm */
+}
+function drawQty() { el("iQty").textContent = Math.round(shown.qty * 100) / 100; }
+function saveItem() {
+  var x = shown && itemById(shown.id), name = el("iName").value.trim().replace(/\s+/g, " ") || (x && x.name);
+  if (!x) return;
+  var next = { name: name, qty: shown.qty, unit: el("iUnit").value, note: el("iNote").value.trim(), cat: el("iCat").value }, id = itemId(x.list, name);
+  if (id !== x.id && family.data.items[id]) { next.name = x.name; toast(name + " כבר ברשימה, ולכן השם לא שונה."); change("", editOps(family.data, x, next)); return; }
+  change("", editOps(family.data, x, next));
+}
+export var listActions = {
+  "list-back": function () { goBack("stores"); },
+  "item-tap": function (d) {
+    var x = itemById(d.i);
+    if (x) change((x.boughtAt ? "חזר לרשימה: " : "בעגלה: ") + x.name, tapOps(x, family.me, Date.now()));
+  },
+  "item-edit": function (d) { var x = itemById(d.i); if (x) openItem(x); },
+  "item-less": function () { shown.unit = el("iUnit").value; shown.qty = stepQty(shown, -1); drawQty(); },
+  "item-more": function () { shown.unit = el("iUnit").value; shown.qty = stepQty(shown, 1); drawQty(); },
+  "item-remove": function () { closeDialog(el("itemDlg")); removeItem(shown.id); },
+  "past-all": function () { allPast = view.arg; render(); }
+};
+export function wireList() {
+  el("itemForm").addEventListener("submit", function (ev) { ev.preventDefault(); closeDialog(el("itemDlg")); saveItem(); });
+}

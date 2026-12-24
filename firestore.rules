@@ -1,0 +1,22 @@
+rules_version = '2';
+// Who may see and change the family's shopping lists. Pasted by hand into the
+// Firebase console (Firestore, Rules) with OWNER_EMAIL replaced, in lower case.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function email() { return request.auth.token.email.lower(); }
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function isOwner() { return signedIn() && email() == 'OWNER_EMAIL'; }
+    function inFamily() { return signedIn() && email() in get(/databases/$(db)/documents/families/home).data.emails; }
+    // the owner can never be dropped from the list, so nobody can lock them out
+    function goodFamily() { return request.resource.data.emails is list && request.resource.data.emails.size() <= 20 && 'OWNER_EMAIL' in request.resource.data.emails; }
+
+    match /families/home {
+      allow get: if isOwner() || inFamily();
+      allow create: if isOwner() && goodFamily();
+      allow update: if (isOwner() || inFamily()) && goodFamily();
+      match /{what}/{id} {
+        allow read, write: if what in ['lists', 'items', 'purchases'] && inFamily();
+      }
+    }
+  }
+}

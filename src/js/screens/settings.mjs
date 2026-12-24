@@ -1,24 +1,65 @@
-/* Data health, backup, and tidying shops and categories. */
-import { APP_VERSION } from "../version.mjs";
+/* The family, bringing lists in, data health, backup, and tidying shops and
+   categories. */
+import { APP_NAME, APP_VERSION } from "../version.mjs";
 import { ageLabel, esc, shortDate, todayISO } from "../format.mjs";
 import { SCHEMA_VERSION, mergeInto, normalizeState, validateImport } from "../schema.mjs";
 import { KEY_BACKUP, backupOverdue, currentShop, lastExportDate, lsGet, lsSet, markExported, setCurrentShop, store } from "../store.mjs";
 import { applyPerKilo, categories, categoryCounts, categoryExists, incompleteEntries, perKiloEntries, storeCounts, storeExists, storeKey, storeNames, view } from "../catalog.mjs";
-import { ask, askChoice, commit, el, openSheet, promptText, render, say } from "../ui.mjs";
+import { family, importOps, members, membersOps, nameOf, readLists } from "../family.mjs";
+import { ask, askChoice, change, closeDialog, commit, el, icon, openDialog, openSheet, promptText, render, say, setScreen, titleBar } from "../ui.mjs";
 import { newCategory, newShop } from "../pickers.mjs";
 import { startFillQueue } from "../forms.mjs";
 
+export function settingsHead() { return titleBar("הגדרות"); }
+/* ---------- the family ---------- */
+function familyHtml() {
+  if (family.status !== "ready") return '<section class="card"><div><h2>המשפחה</h2><p class="hint">כדי לשתף רשימות קניות נכנסים עם חשבון Google. בדיקת מחירים עובדת גם בלי.</p></div><button type="button" class="btn btn--full btn--primary" data-screen="stores">כניסה לרשימות</button></section>';
+  return '<section class="card card--list"><div class="dept"><h2>המשפחה</h2><small>רואים את כל הרשימות</small></div>' + members().map(function (m, i) {
+    var mine = m === family.me, inside = '<span class="face' + (i ? "" : " face--first") + '" aria-hidden="true">' + esc(nameOf(m).charAt(0).toUpperCase()) + '</span><span class="item__text">' + esc(nameOf(m)) + (mine ? " (החשבון הזה)" : "") + '<small dir="ltr">' + esc(m) + "</small></span>";
+    return mine ? '<div class="item__main">' + inside + "</div>" : '<button type="button" class="item__main" data-act="member" data-m="' + esc(m) + '">' + inside + "</button>";
+  }).join("") + '<button type="button" class="item__main is-link" data-act="member-add"><span class="dot dot--add">' + icon("plus") + '</span><span class="item__text">הוספת בן משפחה</span></button>' +
+    '<button type="button" class="item__main" data-act="lists-in"><span class="item__text">ייבוא מ-OurGroceries<small>פעם אחת, מהקובץ שמורידים מהאתר שלהם</small></span></button></section>';
+}
+function addMember() {
+  promptText("הוספת בן משפחה", "כתובת Gmail, בדיוק כמו בחשבון", "", function (v) {
+    return !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? "זו לא כתובת מלאה." : members().indexOf(v.toLowerCase()) > -1 ? "הכתובת כבר במשפחה." : null;
+  }).then(function (v) { if (v) change("נוסף למשפחה: " + v.toLowerCase(), membersOps(members().concat(v.toLowerCase()))); });
+}
+function openMember(m) {
+  openSheet(nameOf(m), [{ label: "הסרה מהמשפחה", danger: true, run: function () {
+    ask("להסיר את " + nameOf(m) + "? הרשימות יישארו אצל כל השאר.", "הסרה", true).then(function (yes) { if (yes) change("הוסר: " + nameOf(m), membersOps(members().filter(function (x) { return x !== m; }))); });
+  } }]);
+}
+
+/* ---------- lists from OurGroceries ---------- */
+var incoming = [];
+function openListsIn() { incoming = []; el("listsText").value = ""; previewLists(); openDialog(el("listsDlg")); }
+function previewLists() {
+  var text = el("listsText").value;
+  incoming = text.trim() ? readLists(text, "OurGroceries") : [];
+  var n = incoming.reduce(function (s, l) { return s + l.items.length; }, 0);
+  el("listsPreview").innerHTML = incoming.length ? "<h3>" + n + " מוצרים</h3>" + incoming.map(function (l) { return '<div class="row"><span class="row__text">' + esc(l.name) + '</span><span class="hint num">' + l.items.length + "</span></div>"; }).join("") : text.trim() ? '<p class="err">לא מצאנו כאן רשימות.</p>' : "";
+  el("listsApply").disabled = !n;
+}
+function applyListsIn() {
+  var ops = importOps(family.data, incoming, family.me, "g" + Date.now().toString(36) + "_");
+  closeDialog(el("listsDlg"));
+  if (!ops.length) { say("כל המוצרים האלה כבר ברשימות."); return; }
+  if (change("הרשימות נוספו", ops)) setScreen("stores");
+}
+
 var expanded = {};
 export function drawSettings() {
-  var missing = incompleteEntries().length, kilo = perKiloEntries().length, last = lastExportDate(), html = "";
+  var missing = incompleteEntries().length, kilo = perKiloEntries().length, last = lastExportDate(), html = familyHtml();
   if (missing) html += '<section class="card"><div><h2>' + (missing === 1 ? "מחיר אחד לא משתתף בהשוואה" : missing + " מחירים לא משתתפים בהשוואה") + '</h2><p class="hint">חסר להם גודל אריזה, ולכן אי אפשר לדעת מה באמת זול.</p></div>' +
     (kilo ? '<button type="button" class="btn btn--primary btn--full" data-act="per-kilo">' + (kilo === 1 ? "מחיר אחד רשום" : kilo + " מהם רשומים") + " ״לקילו״. להשלים אותם</button>" : "") +
     '<button type="button" class="btn btn--full' + (kilo ? "" : " btn--primary") + '" data-act="fill-queue">השלמה אחד אחד</button></section>';
-  html += '<section class="card"><div><h2>גיבוי</h2><p class="hint">הנתונים נמצאים רק במכשיר הזה. ' + (last ? "הגיבוי האחרון: " + shortDate(last) + ", " + ageLabel(last) + "." : "עוד לא נשמר גיבוי.") + "</p></div>" +
+  html += '<section class="card"><div><h2>גיבוי המחירים</h2><p class="hint">המחירים נמצאים רק במכשיר הזה. ' + (last ? "הגיבוי האחרון: " + shortDate(last) + ", " + ageLabel(last) + "." : "עוד לא נשמר גיבוי.") + "</p></div>" +
     '<button type="button" class="btn btn--full' + (backupOverdue() ? " btn--primary" : "") + '" data-act="export">שמירת גיבוי לקובץ</button><button type="button" class="btn btn--full" data-act="import">טעינה מקובץ</button>' +
     (lsGet(KEY_BACKUP) ? '<button type="button" class="btn btn--full" data-act="restore">חזרה למצב שלפני הטעינה האחרונה</button>' : "") + "</section>";
   html += manage("shops", "חנויות", storeNames(), storeCounts(), "מחירים", "shop") + manage("cats", "קטגוריות", categories(), categoryCounts(), "מוצרים", "category");
-  return html + '<p class="hint">Market Vault <span class="num">' + APP_VERSION + "</span>, מבנה נתונים " + SCHEMA_VERSION + ". שום נתון לא נשלח מהמכשיר.</p>";
+  if (family.status === "ready" || family.status === "denied") html += '<button type="button" class="btn btn--full" data-act="family-out">יציאה מהחשבון</button>';
+  return html + '<p class="hint">' + (family.kind === "demo" ? "גרסת ניסיון: הרשימות הן נתוני בדיקה ונשמרות רק כאן." : "הרשימות מסתנכרנות בין הטלפונים דרך Google.") + " המחירים נשארים בטלפון הזה.<br><bdi>" + APP_NAME + '</bdi> <span class="num">' + APP_VERSION + "</span>, מבנה נתונים " + SCHEMA_VERSION + "</p>";
 }
 function manage(id, title, names, counts, noun, kind) {
   return '<details class="card" data-keep="' + id + '"' + (expanded[id] ? " open" : "") + "><summary>" + title + " (" + names.length + ')</summary><div class="rows">' + names.map(function (n) {
@@ -72,7 +113,7 @@ var CATS = { names: categories, counts: categoryCounts, exists: categoryExists, 
 /* ---------- backup ---------- */
 function exportFile() {
   var a = document.createElement("a"), url = URL.createObjectURL(new Blob([JSON.stringify(store.state, null, 2)], { type: "application/json" }));
-  a.href = url; a.download = "market-vault-" + todayISO() + ".json";
+  a.href = url; a.download = "famcart-" + todayISO() + ".json";
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   markExported(); render();
@@ -100,6 +141,7 @@ function restore() {
 }
 
 export var settingsActions = {
+  "member-add": addMember, member: function (d) { openMember(d.m); }, "lists-in": openListsIn, "lists-file": function () { el("listsFile").click(); },
   "fill-queue": startFillQueue,
   "per-kilo": function () {
     var list = perKiloEntries();
@@ -117,6 +159,12 @@ export var settingsActions = {
   "category-edit": function (d) { editName(d.n, CATS); }
 };
 export function wireSettings() {
+  el("listsText").addEventListener("input", previewLists);
+  el("listsApply").addEventListener("click", applyListsIn);
+  el("listsFile").addEventListener("change", function () {
+    if (this.files[0]) this.files[0].text().then(function (t) { el("listsText").value = t; previewLists(); }, function () { say("לא הצלחנו לקרוא את הקובץ."); });
+    this.value = "";
+  });
   el("importFile").addEventListener("change", function () { if (this.files[0]) importFile(this.files[0]); this.value = ""; });
   document.addEventListener("toggle", function (ev) { if (ev.target.dataset && ev.target.dataset.keep) expanded[ev.target.dataset.keep] = ev.target.open; }, true);
 }

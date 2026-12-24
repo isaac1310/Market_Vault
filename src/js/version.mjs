@@ -1,1 +1,3 @@
-export var APP_VERSION = "7.1.1";
+export var APP_VERSION = "8.0.0";
+/* The visible name. build.mjs puts it in the page title and the manifest too. */
+export var APP_NAME = "famCart";

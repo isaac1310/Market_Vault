@@ -1,0 +1,219 @@
+/* The family's shared lists: what they hold, and how each change is written.
+   No DOM and no network here. A change is a list of small writes, so two phones
+   can change different things in one list at the same moment, and undoing a
+   change puts back only what that change touched:
+     { col, id, set: {whole document} } | { col, id, patch: {fields} } | { col, id, del: true } */
+import { DEPT_NAMES, DEPTS, OTHER_DEPT, commonProducts, deptFor, guessDept } from "./departments.mjs";
+
+export var LIST_UNITS = ["יח׳", "ק״ג", "אריזות", "ליטר"];
+/* A ticked product stays "in the cart" this long, then becomes "bought before":
+   shopping has no finish step. */
+export var CART_MS = 4 * 3600 * 1000;
+
+export var family = {
+  kind: "",             /* "firebase", or "demo" for test data */
+  status: "signedout",  /* signedout | loading | ready | denied | failed */
+  me: "", online: true,
+  slow: false,          /* a change has been waiting to reach the others for a while */
+  data: emptyFamily()
+};
+export function emptyFamily() { return { family: { home: { emails: [], names: {} } }, lists: {}, items: {} }; }
+
+/* ---------- people ---------- */
+export function members() { return family.data.family.home.emails; }
+export function nameOf(email) { return family.data.family.home.names[email] || String(email || "").split("@")[0]; }
+
+/* ---------- questions ---------- */
+export function nameKey(name) { return String(name || "").trim().replace(/\s+/g, " ").replace(/['`’]/g, "׳").replace(/["”“]/g, "״").toLowerCase(); }
+/* made from the name, so two people adding the same product at once add it once */
+export function itemId(listId, name) { return listId + "~" + encodeURIComponent(nameKey(name)); }
+function byPos(a, b) { return a.pos - b.pos || (a.id < b.id ? -1 : 1); }
+function rowsOf(docs) { return Object.keys(docs).map(function (id) { return Object.assign({ id: id }, docs[id]); }); }
+export function allLists(data) { return rowsOf(data.lists).sort(byPos); }
+export function itemsIn(data, listId) { return rowsOf(data.items).filter(function (x) { return x.list === listId; }).sort(byPos); }
+export function stageOf(item, now) { return !item.boughtAt ? "need" : now - item.boughtAt < CART_MS ? "cart" : "past"; }
+/* the family's department order for a list; a department added later goes last */
+export function deptOrder(list) {
+  var own = (list.depts || []).filter(function (d) { return DEPTS[d]; });
+  return own.concat(DEPT_NAMES.filter(function (d) { return own.indexOf(d) < 0; }));
+}
+/* one list, ready to draw */
+export function viewOf(data, listId, now) {
+  var all = itemsIn(data, listId), list = data.lists[listId];
+  function stage(s) { return all.filter(function (x) { return stageOf(x, now) === s; }); }
+  function newest(a, b) { return b.boughtAt - a.boughtAt || byPos(a, b); }
+  var need = stage("need"), cart = stage("cart").sort(newest), total = need.length + cart.length;
+  var groups = deptOrder(list).map(function (d) {
+    return { dept: d, items: need.filter(function (x) { return (DEPTS[x.cat] ? x.cat : OTHER_DEPT) === d; }) };
+  }).filter(function (g) { return g.items.length; });
+  return { need: need, cart: cart, past: stage("past").sort(newest), groups: groups, total: total, pct: total ? Math.round(cart.length / total * 100) : 0 };
+}
+export function amountText(item) { return qtyText(item.qty) + " " + (item.qty === 1 && item.unit === "אריזות" ? "אריזה" : item.unit); }
+function qtyText(n) { return String(Math.round(n * 100) / 100); }
+export function stepQty(item, dir) {
+  var by = item.unit === "ק״ג" ? 0.5 : 1, next = Math.round((item.qty + dir * by) * 100) / 100;
+  return next > 0 ? next : item.qty;
+}
+
+/* ---------- changes ---------- */
+function lastPos(rows) { return rows.reduce(function (m, x) { return Math.max(m, x.pos); }, 0); }
+function dayOf(ms) { var d = new Date(ms); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+/* kept for a purchase history later on; nothing shows it yet */
+function purchase(item, by, at) {
+  return { col: "purchases", id: item.id + "~" + dayOf(at), set: { list: item.list, name: item.name, cat: item.cat, qty: item.qty, unit: item.unit, by: by, at: at } };
+}
+export function addOps(data, listId, product, me) {
+  var id = itemId(listId, product.name), was = data.items[id];
+  if (was) return was.boughtAt ? [{ col: "items", id: id, patch: { boughtAt: 0, boughtBy: "", by: me } }] : [];
+  return [{ col: "items", id: id, set: {
+    list: listId, name: product.name.trim().replace(/\s+/g, " "), cat: product.cat || guessDept(product.name), qty: product.qty || 1,
+    unit: LIST_UNITS.indexOf(product.unit) < 0 ? LIST_UNITS[0] : product.unit, note: product.note || "", by: me,
+    pos: lastPos(itemsIn(data, listId)) + 1, boughtAt: product.boughtAt || 0, boughtBy: "", times: product.times || 0 } }];
+}
+/* one tap: into the cart, back out of it, or back on the list from "bought before" */
+export function tapOps(item, me, now) {
+  var stage = stageOf(item, now), at = item.boughtAt, times = item.times || 0;
+  if (stage === "need") return [{ col: "items", id: item.id, patch: { boughtAt: now, boughtBy: me, times: times + 1 } }, purchase(item, me, now)];
+  if (stage === "past") return [{ col: "items", id: item.id, patch: { boughtAt: 0, boughtBy: "", by: me } }];
+  var bought = purchase(item, item.boughtBy, at);
+  return [{ col: "items", id: item.id, patch: { boughtAt: 0, boughtBy: "", times: Math.max(0, times - 1) } }, { col: "purchases", id: bought.id, del: true, was: bought.set }];
+}
+export function removeOps(item) { return [{ col: "items", id: item.id, del: true }]; }
+/* the name is part of the id, so a new name is a new document */
+export function editOps(data, item, next) {
+  var id = itemId(item.list, next.name), patch = {};
+  ["name", "qty", "unit", "note", "cat"].forEach(function (k) { if (next[k] !== item[k]) patch[k] = next[k]; });
+  if (!Object.keys(patch).length) return [];
+  if (id === item.id) return [{ col: "items", id: id, patch: patch }];
+  return [{ col: "items", id: item.id, del: true }, { col: "items", id: id, set: Object.assign({}, data.items[item.id], patch) }];
+}
+
+/* a place between two neighbours; only the moved one is written */
+function placed(rows, movedId, refId, after) {
+  var rest = rows.filter(function (x) { return x.id !== movedId; }), at = rest.findIndex(function (x) { return x.id === refId; });
+  if (at < 0) return null;
+  if (after) at++;
+  var before = rest[at - 1], next = rest[at];
+  return !before ? next.pos - 1 : !next ? before.pos + 1 : (before.pos + next.pos) / 2;
+}
+export function moveListOps(data, id, refId, after) {
+  var pos = placed(allLists(data), id, refId, after);
+  return pos == null || id === refId ? [] : [{ col: "lists", id: id, patch: { pos: pos } }];
+}
+/* Next to another product, which may stand in another department; or, with
+   refId empty, to the top of a department. */
+export function moveItemOps(data, id, refId, after, dept, now) {
+  var item = data.items[id], ref = data.items[refId];
+  if (!item || id === refId || (refId && !ref)) return [];
+  var cat = ref ? ref.cat : dept, rows = itemsIn(data, item.list).filter(function (x) { return x.id === id || (x.cat === cat && stageOf(x, now) === "need"); });
+  if (!ref) { rows = rows.filter(function (x) { return x.id !== id; }); if (!rows.length) return [{ col: "items", id: id, patch: { cat: cat } }]; refId = rows[0].id; after = false; }
+  var patch = { pos: placed(rows, id, refId, after) };
+  if (cat !== item.cat) patch.cat = cat;
+  return [{ col: "items", id: id, patch: patch }];
+}
+export function moveDeptOps(data, listId, dept, ref, after) {
+  if (dept === ref) return [];
+  var order = deptOrder(data.lists[listId]).filter(function (d) { return d !== dept; });
+  order.splice(order.indexOf(ref) + (after ? 1 : 0), 0, dept);
+  return [{ col: "lists", id: listId, patch: { depts: order } }];
+}
+export function newListOps(data, id, name, stores) {
+  return [{ col: "lists", id: id, set: { name: name, stores: stores, depts: DEPT_NAMES.slice(), pos: lastPos(allLists(data)) + 1 } }];
+}
+export function deleteListOps(data, listId) {
+  return itemsIn(data, listId).map(function (x) { return { col: "items", id: x.id, del: true }; }).concat({ col: "lists", id: listId, del: true });
+}
+export function membersOps(emails) { return [{ col: "family", id: "home", patch: { emails: emails } }]; }
+
+/* ---------- applying and undoing ---------- */
+export function applyOps(data, ops) {
+  ops.forEach(function (o) {
+    var docs = data[o.col];
+    if (!docs) return; /* purchases are only written */
+    if (o.del) delete docs[o.id];
+    else if (o.set) docs[o.id] = Object.assign({}, o.set);
+    else if (docs[o.id]) docs[o.id] = Object.assign({}, docs[o.id], o.patch);
+  });
+}
+/* worked out before the change is made */
+export function invertOps(data, ops) {
+  return ops.map(function (o) {
+    var was = data[o.col] ? data[o.col][o.id] : o.was;
+    if (!o.patch) return was ? { col: o.col, id: o.id, set: Object.assign({}, was) } : { col: o.col, id: o.id, del: true };
+    var back = {};
+    Object.keys(o.patch).forEach(function (k) { back[k] = was && was[k] !== undefined ? was[k] : null; });
+    return { col: o.col, id: o.id, patch: back };
+  }).reverse();
+}
+
+/* ---------- search ----------
+   What this list knows, then the other lists, then the price catalogue, then
+   common products. One line per name. */
+export function suggest(data, products, listId, query, limit) {
+  var seen = {}, out = [], q = nameKey(query);
+  function add(name, cat, unit, times) { var k = nameKey(name); if (k && !seen[k]) { seen[k] = 1; out.push({ name: name, cat: cat, unit: unit, times: times || 0, order: out.length }); } }
+  var mine = itemsIn(data, listId), others = rowsOf(data.items).filter(function (x) { return x.list !== listId; });
+  mine.concat(others).forEach(function (x) { add(x.name, x.cat, x.unit, x.times); });
+  products.forEach(function (p) { add(p.name, deptFor(p.name, p.category), p.defaultUnit === "kg" || p.defaultUnit === "g" ? "ק״ג" : LIST_UNITS[0]); });
+  commonProducts().forEach(function (c) { add(c.name, c.cat, LIST_UNITS[0]); });
+  if (!q) {
+    out = out.filter(function (x) { return !data.items[itemId(listId, x.name)] || data.items[itemId(listId, x.name)].boughtAt; });
+    out.sort(function (a, b) { return b.times - a.times || a.order - b.order; });
+    return out.slice(0, limit);
+  }
+  function rank(x) { var k = nameKey(x.name); return k === q ? 0 : k.indexOf(q) === 0 ? 1 : k.indexOf(" " + q) > -1 ? 2 : k.indexOf(q) > -1 ? 3 : 9; }
+  return out.map(function (x) { return Object.assign(x, { rank: rank(x) }); }).filter(function (x) { return x.rank < 9; })
+    .sort(function (a, b) { return a.rank - b.rank || b.times - a.times || a.order - b.order; }).slice(0, limit);
+}
+
+/* ---------- bringing lists in from OurGroceries ----------
+   Their JSON has no published format, so this looks for the shape rather than
+   for exact names: things with a name and a list of named things inside.
+   Plain text or CSV works too, one product a line: "תפוחים (3)". */
+export function readLists(text, fallbackName) {
+  var found = [], cats = {};
+  function label(x) { return typeof x === "string" ? x : x && typeof x === "object" ? String(x.name || x.value || x.item || x.title || "") : ""; }
+  function product(x) {
+    var m = /^(.*?)\s*\((\d+(?:\.\d+)?)\)\s*$/.exec(label(x).trim()), o = typeof x === "object" && x ? x : {};
+    var cat = o.category && label(o.category) || cats[o.categoryId] || "";
+    return { name: (m ? m[1] : label(x)).trim().slice(0, 60), qty: m ? Number(m[2]) : 1, note: String(o.note || o.notes || "").slice(0, 120), category: cat,
+      done: !!(o.crossedOff || o.crossedOffAt || o.crossed_off || o.checked) };
+  }
+  function walk(x) {
+    if (Array.isArray(x)) { x.forEach(walk); return; }
+    if (!x || typeof x !== "object") return;
+    var inside = Object.keys(x).filter(function (k) { return Array.isArray(x[k]) && x[k].length && x[k].every(label); })[0];
+    if (label(x) && inside) { found.push({ name: label(x).trim(), items: x[inside].map(product).filter(function (p) { return p.name; }) }); return; }
+    Object.keys(x).forEach(function (k) { walk(x[k]); });
+  }
+  function learn(x) {
+    if (!x || typeof x !== "object") return;
+    Object.keys(x).forEach(function (k) {
+      if (/categor/i.test(k) && Array.isArray(x[k])) x[k].forEach(function (c) { if (c && c.id) cats[c.id] = label(c); });
+      learn(x[k]);
+    });
+  }
+  var json = null;
+  try { json = JSON.parse(text); } catch (e) { /* plain text */ }
+  if (json && typeof json === "object") { learn(json); walk(json); }
+  else {
+    var lines = String(text || "").split(/\r?\n/).map(function (l) { return l.replace(/^[\s\-•*]+/, "").trim(); }).filter(Boolean);
+    if (/^(item|name|description)\b/i.test(lines[0] || "")) lines = lines.slice(1).map(function (l) { return l.split(",")[0].replace(/^"|"$/g, ""); });
+    if (lines.length) found.push({ name: fallbackName, items: lines.map(product) });
+  }
+  return found;
+}
+/* into the family's lists: a list with the same name is added to, never doubled */
+export function importOps(data, found, me, newId) {
+  var next = JSON.parse(JSON.stringify(data)), ops = [];
+  function run(more) { applyOps(next, more); ops = ops.concat(more); }
+  found.forEach(function (f, i) {
+    var same = allLists(next).filter(function (l) { return nameKey(l.name) === nameKey(f.name); })[0], id = same ? same.id : newId + i;
+    if (!same) run(newListOps(next, id, f.name, []));
+    f.items.forEach(function (p) {
+      if (next.items[itemId(id, p.name)]) return;
+      run(addOps(next, id, { name: p.name, cat: deptFor(p.name, p.category), qty: p.qty, note: p.note, boughtAt: p.done ? 1 : 0 }, me));
+    });
+  });
+  return ops;
+}

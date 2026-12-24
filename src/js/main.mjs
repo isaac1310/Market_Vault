@@ -1,42 +1,75 @@
 /* Wiring and start-up. */
-import { load } from "./store.mjs";
+import { load, lsGet, lsSet } from "./store.mjs";
 import { view } from "./catalog.mjs";
 import { loadCompare } from "./compare.mjs";
-import { registerScreen, setScreen, wireDialogs } from "./ui.mjs";
+import { family } from "./family.mjs";
+import { KEY_SIGNED, startFamily } from "./sync.mjs";
+import { redrawShared, registerScreen, setScreen, wireDialogs } from "./ui.mjs";
+import { gestureBusy, wireGestures } from "./gestures.mjs";
 import { pickForField, pickShop } from "./pickers.mjs";
 import { wireForms } from "./forms.mjs";
-import { checkActions, drawCheck, focusField, wireCheck } from "./screens/check.mjs";
-import { drawProducts, productActions, wireProducts } from "./screens/products.mjs";
-import { drawShopping, shoppingActions } from "./screens/shopping.mjs";
-import { drawSettings, settingsActions, wireSettings } from "./screens/settings.mjs";
+import { checkActions, checkHead, drawCheck, focusField, wireCheck } from "./screens/check.mjs";
+import { drawProducts, productActions, productsHead, redrawResults, rememberList, wireProducts } from "./screens/products.mjs";
+import { drawLists, dropList, listsActions, listsHead } from "./screens/lists.mjs";
+import { drawList, dropItem, listActions, listFoot, listHead, removeItem, wireList } from "./screens/list.mjs";
+import { addActions, addHead, drawAdd, redrawAdd, wireAdd } from "./screens/additem.mjs";
+import { drawEdit, dropDept, editActions, editFoot, editHead, wireEdit } from "./screens/editlist.mjs";
+import { drawSettings, settingsActions, settingsHead, wireSettings } from "./screens/settings.mjs";
 import { runSelfTest } from "./selftest.mjs";
 
-registerScreen("compare", drawCheck);
-registerScreen("products", drawProducts);
-registerScreen("stores", drawShopping);
-registerScreen("data", drawSettings);
+registerScreen("compare", drawCheck, { head: checkHead });
+registerScreen("stores", drawLists, { head: listsHead });
+registerScreen("products", drawProducts, { head: productsHead, quiet: redrawResults });
+registerScreen("list", drawList, { head: listHead, foot: listFoot, bare: true });
+registerScreen("add", drawAdd, { head: addHead, bare: true, quiet: redrawAdd });
+registerScreen("edit", drawEdit, { head: editHead, foot: editFoot, bare: true, quiet: function () {} });
+registerScreen("data", drawSettings, { head: settingsHead });
 
 /* every button names its action in data-act */
-var actions = Object.assign({ "shop-pick": function () { pickShop(); } }, checkActions, productActions, shoppingActions, settingsActions);
+var actions = Object.assign({ "shop-pick": function () { pickShop(); } }, checkActions, productActions, listsActions, listActions, addActions, editActions, settingsActions);
+/* Someone using the lists wants them back on the next opening, not a tap away. */
+var KEY_LAST = "familyLists.lastScreen";
+function show(address) {
+  setScreen(address);
+  if (view.screen === "list") rememberList(view.arg);
+  if (view.screen === "add") document.getElementById("addQ") && document.getElementById("addQ").focus();
+  if (/^(compare|stores|list)$/.test(view.screen)) lsSet(KEY_LAST, view.address);
+}
 document.addEventListener("click", function (ev) {
   var b = ev.target.closest("[data-screen], [data-pick], [data-act]");
   if (!b) return;
-  if (b.dataset.screen) setScreen(b.dataset.screen);
+  if (b.dataset.screen) show(b.dataset.screen);
   else if (b.dataset.pick) pickForField(b.dataset.pick);
   else actions[b.dataset.act](b.dataset);
 });
-window.addEventListener("hashchange", function () { if (location.hash.slice(1) !== view.screen) setScreen(location.hash.slice(1)); });
+window.addEventListener("hashchange", function () { if (location.hash.slice(1) !== view.address) show(location.hash.slice(1)); });
 
-wireDialogs(); wireForms(); wireCheck(); wireProducts(); wireSettings();
+/* a change from another phone waits for the finger to lift */
+var late = false;
+function sharedChanged() { if (gestureBusy()) late = true; else redrawShared(); }
+wireGestures({
+  remove: removeItem,
+  move: function (from, to, after) {
+    var kind = from.split("|")[0], id = from.slice(kind.length + 1);
+    if (kind === "item") dropItem(id, to, after); else (kind === "list" ? dropList : dropDept)(id, to.slice(kind.length + 1), after);
+  },
+  settled: function () { if (late) { late = false; redrawShared(); } }
+});
+
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+wireDialogs(); wireForms(); wireCheck(); wireProducts(); wireList(); wireAdd(); wireEdit(); wireSettings();
 load();
 loadCompare();
-setScreen(location.hash.slice(1));
+startFamily(sharedChanged);
+show(location.hash.slice(1) || (lsGet(KEY_SIGNED) ? lsGet(KEY_LAST) : ""));
 focusField("c0price");
+/* a product ticked hours ago moves to "bought before" while the app stays open */
+document.addEventListener("visibilitychange", function () { if (!document.hidden && family.status === "ready") sharedChanged(); });
 
 window.__selftest = function () {
   var r = runSelfTest();
   r.results.forEach(function (x) { if (!x.ok) console.warn("FAIL: " + x.name + (x.note ? " — " + x.note : "")); });
-  console.log("Market Vault " + r.version + ": " + (r.total - r.failed) + "/" + r.total + " passed");
+  console.log(r.version + ": " + (r.total - r.failed) + "/" + r.total + " passed");
   return r;
 };
 if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) navigator.serviceWorker.register("./sw.js").catch(function () {});
