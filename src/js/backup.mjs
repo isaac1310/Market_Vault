@@ -5,7 +5,7 @@
    Loading only ever brings back what is missing. What is there now stays as it
    is, because it belongs to the whole family and may be newer than the file. */
 import { DEPT_NAMES } from "./departments.mjs";
-import { LIST_UNITS, allLists, applyOps, deptNames, itemId, knownDept, nameKey, nameNow, ownDepts, photosIn, purchaseId } from "./family.mjs";
+import { LIST_UNITS, allLists, applyOps, deptNames, itemId, knownDept, nameKey, nameNow, ownDepts, photosIn, purchaseId, copiesOf } from "./family.mjs";
 
 var FORMAT = 1;
 /* no addresses of who is in the family: a file must not decide who gets in */
@@ -31,7 +31,7 @@ export function readListsBackup(file) {
   function product(x) { return { list: text(x.list, 60), name: text(x.name, 60).trim(), cat: text(x.cat, 30), qty: number(x.qty, 1) > 0 ? number(x.qty, 1) : 1, unit: LIST_UNITS.indexOf(x.unit) < 0 ? LIST_UNITS[0] : x.unit, by: text(x.by, 120) }; }
   Object.keys(b.items).forEach(function (id) {
     var x = b.items[id] || {}, p = product(x);
-    if (p.name) out.items.push(Object.assign(p, { note: text(x.note, 500), pos: number(x.pos, 0), boughtAt: number(x.boughtAt, 0), boughtBy: text(x.boughtBy, 120), times: number(x.times, 0), photo: text(x.photo, 60), thumb: picture(x.thumb) }));
+    if (p.name) out.items.push(Object.assign(p, { note: text(x.note, 500), pos: number(x.pos, 0), boughtAt: number(x.boughtAt, 0), boughtBy: text(x.boughtBy, 120), times: number(x.times, 0), off: number(x.off, 0), photo: text(x.photo, 60), thumb: picture(x.thumb) }));
   });
   (Array.isArray(b.purchases) ? b.purchases : []).forEach(function (x) { if (x && x.name && number(x.at, 0)) out.purchases.push(Object.assign(product(x), { at: x.at })); });
   Object.keys(b.photos || {}).forEach(function (id) { if (picture(b.photos[id])) out.photos[id] = b.photos[id]; });
@@ -67,8 +67,8 @@ export function restorePlan(data, saved, bought) {
   });
   var held = photosIn(data);
   saved.items.forEach(function (x) {
-    var list = goesTo[x.list], id = list && itemId(list, x.name);
-    if (!id || next.items[id]) return;
+    var list = goesTo[x.list] || "", id = itemId(list, x.name); /* "": the general list */
+    if (next.items[id] || (!list && copiesOf(next, x.name).length)) return;
     var full = saved.photos[x.photo] || held.indexOf(x.photo) > -1;
     if (full && held.indexOf(x.photo) < 0) { held.push(x.photo); ops.push({ col: "photos", id: x.photo, set: { image: full } }); }
     run({ col: "items", id: id, set: Object.assign({}, x, { list: list, cat: knownDept(next, now[x.cat] || x.cat), photo: full ? x.photo : "", thumb: full ? x.thumb : "" }) });

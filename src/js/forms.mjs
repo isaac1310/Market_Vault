@@ -3,7 +3,7 @@ import { UNITS, cur, isMeasured } from "./units.mjs";
 import { esc, num, shortDate, todayISO, uid } from "./format.mjs";
 import { currentShop, store } from "./store.mjs";
 import { deptOfProduct, filterHidesProduct, findProduct, incompleteEntries, productNameTaken, view } from "./catalog.mjs";
-import { copiesOf, deptNames, editOps, family, firstName, itemId, nameKey, noteOf } from "./family.mjs";
+import { addGeneralOps, copiesOf, deptNames, editOps, family, firstName, itemId, nameKey, noteOf } from "./family.mjs";
 import { NEW_DEPT, fillDepts } from "./pickers.mjs";
 import { adoptBasis } from "./pricing.mjs";
 import { parseProductPaste, pastePrompt } from "./paste.mjs";
@@ -42,6 +42,7 @@ function submitProduct(ev) {
   var problem = !name ? "צריך למלא שם מוצר." : productNameTaken(name, editing && editing.id) ? "כבר יש מוצר בשם הזה." : "";
   var p = editing, dept = el("pCat").value === NEW_DEPT ? suggested : el("pCat").value, chosen = dept !== suggested, was = p ? p.name : name;
   var ops = chosen || nameKey(was) !== nameKey(name) ? listOps(was, name, chosen ? dept : deptOfProduct(p || { name: name })) : [];
+  if (!p && family.status === "ready" && family.online) ops = ops.concat(addGeneralOps(family.data, { name: name, cat: dept }, family.me)); /* the others get it too */
   if (!problem && ops.length && !family.online) problem = "המוצר נמצא גם ברשימות המשפחה, ולכן שם או מחלקה אפשר לשנות רק כשיש אינטרנט.";
   el("pErr").textContent = problem;
   if (problem) { el("pName").focus(); return; }
@@ -57,12 +58,7 @@ function submitProduct(ev) {
   if (!editing) openEntry("add", p);
 }
 
-/* ---------- price ----------
-   `product` may be one that has no prices yet and is only on the family's
-   lists; it joins this phone's catalogue with its first price. */
-export function priceDraft(name, dept, listUnit) {
-  return { id: uid("p"), name: name, category: firstName(family.data, dept), defaultUnit: listUnit === "ק״ג" ? "kg" : listUnit === "ליטר" ? "l" : "g", notes: "", migratedFrom: null, needed: false, entries: [] };
-}
+/* ---------- price ---------- */
 var ctx = null, queue = null;
 export function openEntry(mode, product, entry) {
   ctx = { mode: mode, product: product, entry: entry || null };

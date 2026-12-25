@@ -23,7 +23,8 @@ export function startOffer(product) {
 export var compare = {
   offers: [blankOffer(), blankOffer(), blankOffer()],
   count: 1,
-  productId: null /* the product this comparison is about, if known */
+  productId: null, /* the product this comparison is about, if known */
+  draft: null /* that product, while it has no price here: it is saved with its first one */
 };
 
 export function offerLabel(i) { return compare.offers[i].brand.trim() || OFFER_NAMES[i]; }
@@ -101,6 +102,6 @@ export function loadCompare() {
 }
 export function clearCompare() {
   compare.offers = [blankOffer(), blankOffer(), blankOffer()];
-  compare.count = 1; compare.productId = null;
+  compare.count = 1; compare.productId = null; compare.draft = null;
   saveCompare();
 }

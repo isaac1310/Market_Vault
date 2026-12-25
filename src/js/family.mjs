@@ -6,8 +6,10 @@
 import { DEPT_NAMES, DEPTS, EXTRA_DEPTS, OTHER_DEPT, builtIn, commonProducts, deptArt, deptFor, isKnownDept, ownDeptFor } from "./departments.mjs";
 
 export var LIST_UNITS = ["יח׳", "ק״ג", "אריזות", "ליטר"];
-/* A ticked product stays "in the cart" until someone presses סיום קנייה, or this
-   long: nobody has to finish. */
+/* A product that was ticked or taken off stays at the bottom of its list, under
+   "ירדו מהרשימה", until someone puts it back or presses סיום קנייה. For this long
+   a tick counts as part of the shop going on now: it is in the progress, and
+   putting it back also takes back the purchase. */
 export var CART_MS = 4 * 3600 * 1000;
 
 export var family = {
@@ -31,7 +33,12 @@ function byPos(a, b) { return a.pos - b.pos || (a.id < b.id ? -1 : 1); }
 function rowsOf(docs) { return Object.keys(docs).map(function (id) { return Object.assign({ id: id }, docs[id]); }); }
 export function allLists(data) { return rowsOf(data.lists).sort(byPos); }
 export function itemsIn(data, listId) { return rowsOf(data.items).filter(function (x) { return x.list === listId; }).sort(byPos); }
-export function stageOf(item, now) { return !item.boughtAt ? "need" : now - item.boughtAt < CART_MS ? "cart" : "past"; }
+/* `off` says why a product is not on the list: TICKED, or REMOVED without being
+   bought. Ticks from before 8.8.0 have none, and go to "bought before" by age. */
+export var TICKED = 1;
+export var REMOVED = 2;
+export function stageOf(item, now) { return !item.boughtAt ? "need" : item.off || now - item.boughtAt < CART_MS ? "off" : "past"; }
+export function justBought(item, now) { return !!item.boughtAt && item.off !== REMOVED && now - item.boughtAt < CART_MS; }
 
 /* ---------- departments ----------
    The built-in ones, and the family's own, which sit on the family's document
@@ -72,8 +79,26 @@ export function firstName(data, dept) {
 }
 /* one product on every list that knows it, in the order of the lists */
 export function copiesOf(data, name) {
-  return allLists(data).map(function (l) { return itemId(l.id, name); }).filter(function (id) { return data.items[id]; }).map(function (id) { return Object.assign({ id: id }, data.items[id]); });
+  var k = productKey(itemId("", name));
+  return allLists(data).map(function (l) { return itemId(l.id, name); }).filter(function (id) { return data.items[id]; }).map(function (id) { return Object.assign({ id: id }, data.items[id]); })
+    .concat(generalItems(data).filter(function (x) { return productKey(x.id) === k; }));
 }
+/* ---------- the general product list ----------
+   The products belong to the family, not to a list. One that is on no list is
+   kept too: under no list (list ""), or as it was when its list was deleted. */
+export function generalItems(data) { return rowsOf(data.items).filter(function (x) { return !data.lists[x.list]; }).sort(byPos); }
+export function addGeneralOps(data, product, me) {
+  return copiesOf(data, product.name).length ? [] : addOps(data, "", Object.assign({}, product, { boughtAt: 1 }), me);
+}
+/* off one list for good; the last copy moves to the general list */
+export function dropOps(data, item) {
+  var last = copiesOf(data, item.name).length < 2, kept = Object.assign({}, data.items[item.id], { list: "", boughtAt: 1, boughtBy: "", off: 0 });
+  return removeOps(item).concat(last ? [{ col: "items", id: itemId("", item.name), set: kept }] : []);
+}
+/* out of the family altogether, on every list */
+export function deleteProductOps(data, name) { return copiesOf(data, name).reduce(function (ops, x) { return ops.concat(removeOps(x)); }, []); }
+/* לימון and לימונים: maybe the same thing, for a person to decide */
+export function looseKey(name) { return nameKey(name).split(" ").map(function (w) { return w.length > 3 ? w.replace(/(ים|ות|ה)$/, "").replace(/[ךםןףץ]$/, function (c) { return "כמנפצ"["ךםןףץ".indexOf(c)]; }) : w; }).join(" "); }
 /* a renamed department keeps its drawing */
 export function artOf(name) { var first = firstNames(family.data)[name]; return deptArt(isKnownDept(first) ? first : name); }
 /* the ready-made departments the family does not have: never added, or deleted */
@@ -93,11 +118,11 @@ export function viewOf(data, listId, now) {
   var all = itemsIn(data, listId), list = data.lists[listId];
   function stage(s) { return all.filter(function (x) { return stageOf(x, now) === s; }); }
   function newest(a, b) { return b.boughtAt - a.boughtAt || byPos(a, b); }
-  var need = stage("need"), cart = stage("cart").sort(newest), total = need.length + cart.length;
+  var need = stage("need"), off = stage("off").sort(newest), done = off.filter(function (x) { return justBought(x, now); }).length, total = need.length + done;
   var groups = deptOrder(data, list).map(function (d) {
     return { dept: d, items: need.filter(function (x) { return knownDept(data, x.cat) === d; }) };
   }).filter(function (g) { return g.items.length; });
-  return { need: need, cart: cart, past: stage("past").sort(newest), groups: groups, total: total, pct: total ? Math.round(cart.length / total * 100) : 0 };
+  return { need: need, off: off, done: done, past: stage("past").sort(newest), groups: groups, total: total, pct: total ? Math.round(done / total * 100) : 0 };
 }
 export function amountText(item) { return qtyText(item.qty) + " " + (item.qty === 1 && item.unit === "אריזות" ? "אריזה" : item.unit); }
 function qtyText(n) { return String(Math.round(n * 100) / 100); }
@@ -114,20 +139,21 @@ export function purchaseId(listId, name, at) { return itemId(listId, name) + "~"
 function purchase(item, by, at) {
   return { col: "purchases", id: purchaseId(item.list, item.name, at), set: { list: item.list, name: item.name, cat: item.cat, qty: item.qty, unit: item.unit, by: by, at: at } };
 }
+function backOp(id, me) { return { col: "items", id: id, patch: { boughtAt: 0, boughtBy: "", off: 0, by: me } }; }
 export function addOps(data, listId, product, me) {
   var id = itemId(listId, product.name), was = data.items[id];
-  if (was) return was.boughtAt ? [{ col: "items", id: id, patch: { boughtAt: 0, boughtBy: "", by: me } }] : [];
+  if (was) return was.boughtAt ? [backOp(id, me)] : [];
   return [{ col: "items", id: id, set: {
     list: listId, name: product.name.trim().replace(/\s+/g, " "), cat: product.cat && knownDept(data, product.cat) === product.cat ? product.cat : deptOf(data, product.name), qty: product.qty || 1,
     unit: LIST_UNITS.indexOf(product.unit) < 0 ? LIST_UNITS[0] : product.unit, note: product.note || noteOf(data, id), by: me,
     pos: lastPos(itemsIn(data, listId)) + 1, boughtAt: product.boughtAt || 0, boughtBy: "", times: product.times || 0, photo: product.photo || "", thumb: product.photo ? product.thumb : "" } }];
 }
-/* several at once. What is already on the list, or in the cart right now, stays
+/* several at once. What is already on the list, or was bought just now, stays
    as it is. */
 export function addManyOps(data, listId, products, me, now) {
   var next = { family: data.family, lists: data.lists, items: Object.assign({}, data.items) }, ops = [];
   products.forEach(function (p) {
-    var was = next.items[itemId(listId, p.name)], more = was && stageOf(was, now) === "cart" ? [] : addOps(next, listId, p, me);
+    var was = next.items[itemId(listId, p.name)], more = was && justBought(was, now) ? [] : addOps(next, listId, p, me);
     applyOps(next, more); ops = ops.concat(more);
   });
   return ops;
@@ -142,22 +168,25 @@ export function shopsOf(data, purchases, listId) {
     return days[d];
   });
 }
-/* one tap: into the cart, back out of it, or back on the list from "bought before" */
+/* one tap: bought, or back on the list. A tick from just now was a mistake, so its
+   purchase goes too; an older one really happened, and stays in the past shops. */
 export function tapOps(item, me, now) {
-  var stage = stageOf(item, now), at = item.boughtAt, times = item.times || 0;
-  if (stage === "need") return [{ col: "items", id: item.id, patch: { boughtAt: now, boughtBy: me, times: times + 1 } }, purchase(item, me, now)];
-  if (stage === "past") return [{ col: "items", id: item.id, patch: { boughtAt: 0, boughtBy: "", by: me } }];
+  var at = item.boughtAt, times = item.times || 0;
+  if (!at) return [{ col: "items", id: item.id, patch: { boughtAt: now, boughtBy: me, off: TICKED, times: times + 1 } }, purchase(item, me, now)];
+  if (!justBought(item, now)) return [backOp(item.id, me)];
   var bought = purchase(item, item.boughtBy, at);
-  return [{ col: "items", id: item.id, patch: { boughtAt: 0, boughtBy: "", times: Math.max(0, times - 1) } }, { col: "purchases", id: bought.id, del: true, was: bought.set }];
+  return [{ col: "items", id: item.id, patch: { boughtAt: 0, boughtBy: "", off: 0, times: Math.max(0, times - 1) } }, { col: "purchases", id: bought.id, del: true, was: bought.set }];
 }
-/* סיום קנייה: the cart empties into "bought before" now, for everyone. The ticks
+/* off the list without buying it: no purchase, and easy to put back */
+export function takeOffOps(item, me, now) { return [{ col: "items", id: item.id, patch: { boughtAt: now, boughtBy: me, off: REMOVED } }]; }
+/* סיום קנייה: what came off the list moves to "bought before", for everyone. The ticks
    move back in time, so phones that do not know this button see it too, also
    when their clock is slow. The shop itself was written with each tick. */
 export function finishOps(data, listId, now) {
-  return viewOf(data, listId, now).cart.map(function (x) { return { col: "items", id: x.id, patch: { boughtAt: Math.min(x.boughtAt, now) - 2 * CART_MS } }; });
+  return viewOf(data, listId, now).off.map(function (x) { return { col: "items", id: x.id, patch: { off: 0, boughtAt: Math.min(x.boughtAt, now) - 2 * CART_MS } }; });
 }
 export function returnAllOps(data, listId, me, now) {
-  return viewOf(data, listId, now).cart.reduce(function (ops, x) { return ops.concat(tapOps(x, me, now)); }, []);
+  return viewOf(data, listId, now).off.reduce(function (ops, x) { return ops.concat(tapOps(x, me, now)); }, []);
 }
 export function removeOps(item) { return [{ col: "items", id: item.id, del: true }]; }
 /* ---------- notes ----------
@@ -176,12 +205,17 @@ export function notesOf(data) {
   return out;
 }
 export function noteOf(data, id, notes) { return (notes || notesOf(data))[productKey(id)] || ""; }
-/* The name is part of the id, so a new name is a new document. The note and the
-   department belong to the product, so every list's copy gets them. */
+/* The name is part of the id, so a new name is a new document. The name, the note
+   and the department belong to the product, so every copy gets them. A list that
+   already has the new name keeps both. */
 export function editOps(data, item, next) {
   var id = itemId(item.list, next.name), patch = {}, shared = {}, note = noteOf(data, item.id);
   ["name", "qty", "unit", "cat"].forEach(function (k) { if (next[k] !== item[k]) patch[k] = next[k]; });
-  if (id !== item.id) return [{ col: "items", id: item.id, del: true }, { col: "items", id: id, set: Object.assign({}, data.items[item.id], patch, { note: next.note }) }];
+  if (id !== item.id) return rowsOf(data.items).filter(function (x) { return productKey(x.id) === productKey(item.id); }).reduce(function (ops, x) {
+    var to = itemId(x.list, next.name), gone = { col: "items", id: x.id, del: true };
+    if (data.items[to]) return data.lists[x.list] ? ops : ops.concat(gone);
+    return ops.concat(gone, { col: "items", id: to, set: Object.assign({}, data.items[x.id], x.id === item.id ? patch : { name: next.name, cat: next.cat }, { note: next.note }) });
+  }, []);
   if (next.note !== note) shared.note = next.note;
   if (next.cat !== item.cat) shared.cat = next.cat;
   if ("note" in shared && next.note !== item.note) patch.note = next.note;
@@ -213,9 +247,8 @@ export function moveDeptOps(data, listId, dept, ref, after) {
 export function newListOps(data, id, name, stores) {
   return [{ col: "lists", id: id, set: { name: name, stores: stores, depts: deptNames(data), pos: lastPos(allLists(data)) + 1 } }];
 }
-export function deleteListOps(data, listId) {
-  return itemsIn(data, listId).map(function (x) { return { col: "items", id: x.id, del: true }; }).concat({ col: "lists", id: listId, del: true });
-}
+/* its products stay in the general list, and undo has them all in their places */
+export function deleteListOps(data, listId) { return [{ col: "lists", id: listId, del: true }]; }
 function homeOp(patch) { return { col: "family", id: "home", patch: patch }; }
 function withHome(data, patch) { return { family: { home: Object.assign({}, data.family.home, patch) } }; }
 function without(names, name) { return names.filter(function (d) { return d !== name; }); }
@@ -342,7 +375,8 @@ export function readLists(text, fallbackName) {
   }
   var json = null;
   try { json = JSON.parse(text); } catch (e) { /* plain text */ }
-  if (json && typeof json === "object") { learn(json); walk(json); }
+  if (Array.isArray(json) && json.length && json.every(function (x) { return label(x) && !Object.keys(x).some(function (k) { return Array.isArray(x[k]); }); })) found.push({ name: "", items: json.map(product) }); /* products of no list */
+  else if (json && typeof json === "object") { learn(json); walk(json); }
   else {
     var lines = String(text || "").split(/\r?\n/).map(function (l) { return l.replace(/^[\s\-•*]+/, "").trim(); }).filter(Boolean);
     if (/^(item|name|description)\b/i.test(lines[0] || "")) lines = lines.slice(1).map(function (l) { return l.split(",")[0].replace(/^"|"$/g, ""); });
@@ -363,12 +397,18 @@ export function missingDepts(data, found) {
   return out;
 }
 var NO_DEPT = /^(uncategori[sz]ed|none|other|ללא קטגוריה)$/i;
-/* into the family's lists: a list with the same name is added to, never doubled */
-export function importOps(data, found, me, newId) {
+/* into the family's lists: a list with the same name is added to, never doubled.
+   One with no name goes to the general list; `priced` is the department of each
+   product this phone has prices for. */
+export function importOps(data, found, me, newId, priced) {
   var next = JSON.parse(JSON.stringify(data)), ops = [];
   function run(more) { applyOps(next, more); ops = ops.concat(more); }
   missingDepts(data, found).forEach(function (name) { run(addDeptOps(next, name)); });
   found.forEach(function (f, i) {
+    if (!f.name) {
+      f.items.forEach(function (p) { run(addGeneralOps(next, { name: p.name, cat: priced && priced[nameKey(p.name)] || deptOf(next, p.name, p.category), unit: p.unit, note: p.note }, me)); });
+      return;
+    }
     var same = allLists(next).filter(function (l) { return nameKey(l.name) === nameKey(f.name); })[0], id = same ? same.id : newId + i;
     if (!same) run(newListOps(next, id, f.name, []));
     f.items.forEach(function (p) {

@@ -40,17 +40,22 @@ History, the family's lists and data tidying live on the other tabs.
 ## The family's lists — קניות, the first page
 
 - Two halves: **רשימות** (shared) and **כל המוצרים** (every product, with this phone's prices).
-- One list screen, no shopping mode: a tap puts a product in the cart. The
-  "בעגלה" button beside the add button opens what was ticked, last one first,
-  and one tap puts it back, or all of it. "סיום קנייה" moves what was ticked to
-  "קניתם בעבר" for everyone and leaves the rest on the list; a tick nobody
-  finished moves there by itself after four hours. "קניות קודמות", beside the
+- One list screen, no shopping mode: a tap marks a product as bought, a swipe
+  takes it off without buying it. Both wait at the bottom of the list, under
+  "ירדו מהרשימה", where one tap puts them back. The "ירדו" button beside the add
+  button opens the same products under the thumb, last one first. Nothing moves
+  by itself: "סיום קנייה" clears them to "קניתם בעבר" for everyone and leaves the
+  rest on the list. "קניות קודמות", beside the
   search on top of a list, shows past shops by date and puts back a product or a
   whole shop.
+- The products belong to the family, not to a list: כל המוצרים, the search and the
+  price check use the same ones. A product on no list has `list: ""` (or the id of
+  a deleted list). Deleting one for good is in כל המוצרים. The prices themselves
+  stay on each phone.
 - The search on top of a list finds any product the family knows, by any words of
   its name or by its note, and one tap adds it; Enter adds what was typed.
 - A new list is one tap on a shop, or a name for anything else. The bin beside
-  "עריכה" deletes a list for everyone: it asks first, and undo brings it all back. Notes belong to
+  "עריכה" deletes a list for everyone: it asks first, its products stay in כל המוצרים, and undo brings it all back. Notes belong to
   the product, so every list shows the same one.
 - Adding stays on the add screen: tap or type one product after another, and go
   back when done.

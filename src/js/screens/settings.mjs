@@ -4,8 +4,8 @@ import { APP_NAME, APP_VERSION } from "../version.mjs";
 import { ageLabel, esc, shortDate, todayISO } from "../format.mjs";
 import { SCHEMA_VERSION, mergeInto, normalizeState, validateImport } from "../schema.mjs";
 import { KEY_BACKUP, backupOverdue, currentShop, lastExportDate, lsGet, lsSet, markExported, setCurrentShop, store } from "../store.mjs";
-import { applyPerKilo, incompleteEntries, perKiloEntries, storeCounts, storeExists, storeKey, storeNames, view } from "../catalog.mjs";
-import { artOf, deptNames, family, importOps, members, membersOps, missingDepts, nameOf, readLists } from "../family.mjs";
+import { applyPerKilo, catalogue, deptOfProduct, incompleteEntries, perKiloEntries, storeCounts, storeExists, storeKey, storeNames, view } from "../catalog.mjs";
+import { artOf, copiesOf, deptNames, family, importOps, looseKey, nameKey, members, membersOps, missingDepts, nameOf, readLists } from "../family.mjs";
 import { ask, askChoice, change, closeDialog, commit, drawing, el, icon, openDialog, openSheet, promptText, render, say, setScreen, titleBar, toast } from "../ui.mjs";
 import { OTHER_DEPT } from "../departments.mjs";
 import { listsBackup, readListsBackup, restorePlan } from "../backup.mjs";
@@ -22,7 +22,7 @@ function familyHtml() {
     var mine = m === family.me, inside = '<span class="face' + (i ? "" : " face--first") + '" aria-hidden="true">' + esc(nameOf(m).charAt(0).toUpperCase()) + '</span><span class="item__text">' + esc(nameOf(m)) + (mine ? " (החשבון הזה)" : "") + '<small dir="ltr">' + esc(m) + "</small></span>";
     return mine ? '<div class="item__main">' + inside + "</div>" : '<button type="button" class="item__main" data-act="member" data-m="' + esc(m) + '">' + inside + "</button>";
   }).join("") + '<button type="button" class="item__main is-link" data-act="member-add"><span class="dot dot--add">' + icon("plus") + '</span><span class="item__text">הוספת בן משפחה</span></button>' +
-    '<button type="button" class="item__main" data-act="lists-in"><span class="item__text">ייבוא מ-OurGroceries<small>פעם אחת, מהקובץ שמורידים מהאתר שלהם</small></span></button></section>';
+    '<button type="button" class="item__main" data-act="lists-in"><span class="item__text">ייבוא מוצרים<small>מ-OurGroceries, או רשימה שמדביקים</small></span></button></section>';
 }
 function addMember() {
   promptText("הוספת בן משפחה", "כתובת Gmail, בדיוק כמו בחשבון", "", function (v) {
@@ -37,20 +37,35 @@ function openMember(m) {
 
 /* ---------- lists from OurGroceries ---------- */
 var incoming = [];
-function openListsIn() { incoming = []; el("listsText").value = ""; previewLists(); openDialog(el("listsDlg")); }
+function openListsIn() { incoming = []; el("listsText").value = ""; el("listsGeneral").checked = false; previewLists(); openDialog(el("listsDlg")); }
 function previewLists() {
   var text = el("listsText").value;
   incoming = text.trim() ? readLists(text, "OurGroceries") : [];
+  if (el("listsGeneral").checked) incoming.forEach(function (l) { l.name = ""; });
+  /* one that looks like another word for a product they have is left for a person to add */
+  var have = {}, near = [];
+  catalogue().forEach(function (r) { (have[looseKey(r.name)] = have[looseKey(r.name)] || []).push(r.name); });
+  incoming.forEach(function (l) {
+    if (l.name) return;
+    l.items = l.items.filter(function (p) {
+      var like = have[looseKey(p.name)];
+      if (!like || like.some(function (n) { return nameKey(n) === nameKey(p.name); })) return true;
+      near.push(p.name + " (יש " + like[0] + ")"); return false;
+    });
+    l.items = l.items.filter(function (p) { return !copiesOf(family.data, p.name).length; });
+  });
   var fresh = missingDepts(family.data, incoming), n = incoming.reduce(function (s, l) { return s + l.items.length; }, 0);
-  el("listsPreview").innerHTML = incoming.length ? "<h3>" + n + " מוצרים</h3>" + incoming.map(function (l) { return '<div class="row"><span class="row__text">' + esc(l.name) + '</span><span class="hint num">' + l.items.length + "</span></div>"; }).join("") +
-    (fresh.length ? '<p class="hint">' + (fresh.length === 1 ? "תיווצר גם מחלקה חדשה: " : "ייווצרו גם מחלקות חדשות: ") + esc(fresh.join(", ")) + "</p>" : "") : text.trim() ? '<p class="err">לא מצאנו כאן רשימות.</p>' : "";
+  el("listsPreview").innerHTML = incoming.length ? "<h3>" + n + " מוצרים</h3>" + incoming.map(function (l) { return '<div class="row"><span class="row__text">' + (esc(l.name) || "לכל המוצרים, בלי רשימה") + '</span><span class="hint num">' + l.items.length + "</span></div>"; }).join("") +
+    (fresh.length ? '<p class="hint">' + (fresh.length === 1 ? "תיווצר גם מחלקה חדשה: " : "ייווצרו גם מחלקות חדשות: ") + esc(fresh.join(", ")) + "</p>" : "") + (near.length ? '<p class="hint" id="listsNear">דומים למוצרים שכבר יש, ולכן לא יתווספו: ' + esc(near.join(", ")) + "</p>" : "") : text.trim() ? '<p class="err">לא מצאנו כאן רשימות.</p>' : "";
   el("listsApply").disabled = !n;
 }
 function applyListsIn() {
-  var ops = importOps(family.data, incoming, family.me, "g" + Date.now().toString(36) + "_");
+  var priced = {};
+  store.state.products.forEach(function (p) { priced[nameKey(p.name)] = deptOfProduct(p); });
+  var general = incoming.every(function (l) { return !l.name; }), ops = importOps(family.data, incoming, family.me, "g" + Date.now().toString(36) + "_", priced);
   closeDialog(el("listsDlg"));
-  if (!ops.length) { say("כל המוצרים האלה כבר ברשימות."); return; }
-  if (change("הרשימות נוספו", ops)) setScreen("stores");
+  if (!ops.length) { say("כל המוצרים האלה כבר קיימים."); return; }
+  if (change(general ? "המוצרים נוספו" : "הרשימות נוספו", ops)) setScreen(general ? "products" : "stores");
 }
 
 /* ---------- this phone's text size, and the family's departments ---------- */
@@ -207,6 +222,13 @@ export var settingsActions = {
 };
 export function wireSettings() {
   el("listsText").addEventListener("input", previewLists);
+  /* a file of hundreds of lines freezes the phone when the browser pastes it */
+  el("listsText").addEventListener("paste", function (ev) {
+    var text = ev.clipboardData && ev.clipboardData.getData("text/plain");
+    if (!text || this.value) return;
+    ev.preventDefault(); this.value = text; previewLists();
+  });
+  el("listsGeneral").addEventListener("change", previewLists);
   el("listsApply").addEventListener("click", applyListsIn);
   el("listsFile").addEventListener("change", function () {
     if (this.files[0]) this.files[0].text().then(function (t) { el("listsText").value = t; previewLists(); }, function () { say("לא הצלחנו לקרוא את הקובץ."); });

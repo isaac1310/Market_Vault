@@ -2,10 +2,10 @@
 import { esc, uid } from "./format.mjs";
 import { currentShop, setCurrentShop, store } from "./store.mjs";
 import { cur } from "./units.mjs";
-import { deptOfProduct, productNameTaken, storeCounts, storeExists, storeKey, storeNames } from "./catalog.mjs";
+import { catalogue, deptOfProduct, storeCounts, storeExists, storeKey, storeNames } from "./catalog.mjs";
 import { compare } from "./compare.mjs";
-import { deptNames, family, knownDept, nameKey } from "./family.mjs";
-import { commit, el, openSheet, promptText, render } from "./ui.mjs";
+import { addGeneralOps, deptNames, family, firstName, knownDept, nameKey } from "./family.mjs";
+import { commit, commitShared, el, openSheet, promptText, render } from "./ui.mjs";
 
 export function newShop() {
   return promptText("חנות חדשה", "שם החנות", "", function (v) { return storeExists(v) ? "החנות כבר ברשימה." : null; }).then(function (name) {
@@ -35,7 +35,7 @@ export function pickShop(then) {
 /* on a family list first, then what this shop is known to sell, then most recent */
 export function likelyProducts() {
   var shop = storeKey(currentShop()), wanted = {};
-  Object.keys(family.data.items).forEach(function (id) { var x = family.data.items[id]; if (!x.boughtAt) wanted[nameKey(x.name)] = 1; });
+  Object.keys(family.data.items).forEach(function (id) { var x = family.data.items[id]; if (!x.boughtAt && family.data.lists[x.list]) wanted[nameKey(x.name)] = 1; });
   function rank(p) {
     var last = p.entries.reduce(function (d, e) { return cur(e).date > d ? cur(e).date : d; }, "");
     var here = p.entries.some(function (e) { return storeKey(e.storeName) === shop; });
@@ -44,16 +44,28 @@ export function likelyProducts() {
   return store.state.products.map(function (p) { return { p: p, r: rank(p) }; })
     .sort(function (a, b) { return a.r < b.r ? 1 : a.r > b.r ? -1 : 0; }).map(function (x) { return x.p; });
 }
+/* what the family's lists know and this phone has no price for */
+export function unpriced() { return catalogue().filter(function (r) { return !r.p; }); }
+/* It is only on the family's list so far, and joins this phone's prices with its
+   first one. */
+export function priceDraft(name, dept, listUnit) {
+  return { id: uid("p"), name: name, category: firstName(family.data, dept), defaultUnit: listUnit === "ק״ג" ? "kg" : listUnit === "ליטר" ? "l" : "g", notes: "", migratedFrom: null, needed: false, entries: [] };
+}
+export function draftOf(name) {
+  var row = unpriced().filter(function (r) { return r.name === name; })[0];
+  return priceDraft(name, row.dept, row.item.unit);
+}
 export function pickProduct(then) {
   var items = [{ label: "מוצר חדש…", keep: true, run: function () {
-    promptText("מוצר חדש", "שם המוצר", "", function (v) { return productNameTaken(v) ? "כבר יש מוצר בשם הזה." : null; }).then(function (name) {
+    promptText("מוצר חדש", "שם המוצר", "", function (v) { return catalogue().some(function (r) { return nameKey(r.name) === nameKey(v); }) ? "כבר יש מוצר בשם הזה." : null; }).then(function (name) {
       if (!name) return;
       var p = { id: uid("p"), name: name, category: "", defaultUnit: compare.offers[0].unit, notes: "", migratedFrom: null, needed: false, entries: [] };
-      commit("", function () { store.state.products.unshift(p); });
+      commitShared("", function () { store.state.products.unshift(p); }, family.status === "ready" && family.online ? addGeneralOps(family.data, { name: name }, family.me) : []);
       then(p);
     });
   } }];
   likelyProducts().forEach(function (p) { items.push({ label: p.name, sub: deptOfProduct(p), selected: p.id === compare.productId, run: function () { then(p); } }); });
+  unpriced().forEach(function (r) { items.push({ label: r.name, sub: r.dept, run: function () { then(draftOf(r.name)); } }); });
   openSheet("מה בודקים?", items);
 }
 

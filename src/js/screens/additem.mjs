@@ -46,11 +46,16 @@ function resultsHtml() {
   if (!q && (!calm.length || calm.every(isOn))) calm = suggest(family.data, store.state.products, view.arg, "", 12);
   found = q ? suggest(family.data, store.state.products, view.arg, query, 12) : calm;
   if (q && !found.some(function (x) { return nameKey(x.name) === nameKey(q); })) found = found.concat({ name: q.replace(/\s+/g, " "), cat: deptOf(family.data, q), isNew: true });
-  return (q ? "" : '<h2 class="label-row">' + (found[0] && found[0].times ? "קונים הרבה" : "מוצרים נפוצים") + "</h2>") + '<div class="card card--list">' + found.map(function (x, i) {
+  var fresh = q && found[found.length - 1].isNew ? found.length - 1 : -1;
+  return (q ? "" : '<h2 class="label-row">' + (found[0] && found[0].times ? "קונים הרבה" : "מוצרים נפוצים") + "</h2>") +
+    /* first, so the keyboard never hides it */
+    (fresh < 0 ? "" : '<button type="button" class="btn btn--new" data-act="add-pick" data-n="' + fresh + '" id="pick_' + fresh + '">' + icon("plus") + "<span>מוצר חדש: <b>" + esc(found[fresh].name) + "</b><small>" + esc(found[fresh].cat) + "</small></span></button>") +
+    (fresh === 0 ? "" : '<div class="card card--list">') + found.map(function (x, i) {
+    if (i === fresh) return "";
     var here = family.data.items[itemId(view.arg, x.name)], on = here && !here.boughtAt;
     return '<button type="button" class="tilerow__main" data-act="add-pick" data-n="' + i + '" id="pick_' + i + '">' + (thumbImg(x.thumb) || drawing(artOf(x.cat))) + '<span class="item__text">' + esc(x.name) + "<small>" +
-      (on ? "כבר ברשימה, " + esc(amountText(here)) : (x.isNew ? "מוצר חדש, " : "") + esc(x.cat) + (x.rank === 5 ? ", " + esc(x.says) : "")) + '</small></span><span class="dot ' + (on ? "dot--on" : "dot--add") + '">' + icon(on ? "check" : "plus") + "</span></button>";
-  }).join("") + "</div>";
+      (on ? "כבר ברשימה, " + esc(amountText(here)) : esc(x.cat) + (x.rank === 5 ? ", " + esc(x.says) : "")) + '</small></span><span class="dot ' + (on ? "dot--on" : "dot--add") + '">' + icon(on ? "check" : "plus") + "</span></button>";
+  }).join("") + (fresh === 0 ? "" : "</div>");
 }
 export function redrawAdd() {
   if (view.screen === "list") { redrawListScreen(); return; }
@@ -82,8 +87,9 @@ export function wireAdd() {
     if (ev.target.id !== "addQ") return;
     query = ev.target.value; el("addClear").hidden = !query; redrawAdd();
   });
+  /* phone keyboards say they are still composing when Enter ends the word */
   document.addEventListener("keydown", function (ev) {
-    if (ev.target.id !== "addQ" || ev.key !== "Enter" || ev.isComposing || !query.trim()) return;
+    if (ev.target.id !== "addQ" || ev.key !== "Enter" || !query.trim()) return;
     ev.preventDefault();
     pick(found.filter(function (x) { return nameKey(x.name) === nameKey(query); })[0]);
   });

@@ -2,7 +2,7 @@
 import { basisOf, cur, entryStatus, isMeasured } from "./units.mjs";
 import { store } from "./store.mjs";
 import { EXTRA_DEPTS, OTHER_DEPT } from "./departments.mjs";
-import { allLists, copiesOf, deptNames, deptOf, family, itemsIn, knownDept, nameKey, noteOf, notesOf } from "./family.mjs";
+import { allLists, copiesOf, generalItems, deptNames, deptOf, family, itemsIn, knownDept, nameKey, noteOf, notesOf } from "./family.mjs";
 
 /* what the user is looking at — never saved */
 export var view = { screen: "stores", arg: "", address: "", filter: { q: "", dept: "", store: "" } };
@@ -23,13 +23,15 @@ export function deptOfProduct(p) {
   return deptOf(family.data, p.name, saved);
 }
 /* departments that hold products with prices, fullest first */
+/* the ones with prices first, the most used on top, then the rest of the family's */
 export function deptsBySize() {
   var n = {};
   store.state.products.forEach(function (p) { var d = deptOfProduct(p); n[d] = (n[d] || 0) + 1; });
-  return deptNames(family.data).concat(Object.keys(n)).filter(function (d, i, all) { return n[d] && all.indexOf(d) === i; }).sort(function (a, b) { return n[b] - n[a]; });
+  return deptNames(family.data).concat(Object.keys(n)).filter(function (d, i, all) { return all.indexOf(d) === i; }).map(function (d, i) { return { d: d, n: n[d] || 0, i: i }; })
+    .sort(function (a, b) { return b.n - a.n || a.i - b.i; }).map(function (x) { return x.d; });
 }
 /* Every product once: the ones with prices on this phone (`p`), and the ones the
-   family's lists know (`item`). Only the same name makes the two one line; near
+   family knows (`item`), on a list or not. Only the same name makes the two one line; near
    ones stay apart, because a wrong guess would mix up prices. */
 export function catalogue() {
   var data = family.data, notes = notesOf(data), seen = {}, out = [];
@@ -38,10 +40,10 @@ export function catalogue() {
     seen[nameKey(name)] = row; out.push(row);
   }
   store.state.products.forEach(function (p) { add(p.name, p, copiesOf(data, p.name)[0], deptOfProduct(p)); });
-  allLists(data).forEach(function (l) { itemsIn(data, l.id).forEach(function (x) {
+  allLists(data).reduce(function (all, l) { return all.concat(itemsIn(data, l.id)); }, []).concat(generalItems(data)).forEach(function (x) {
     var row = seen[nameKey(x.name)];
     if (!row) add(x.name, null, x, knownDept(data, x.cat)); else if (!row.thumb) row.thumb = x.thumb;
-  }); });
+  });
   return out.sort(function (a, b) { return a.name.localeCompare(b.name, "he"); });
 }
 

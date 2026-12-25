@@ -9,9 +9,11 @@ The logic suite covers the data. These need a person and a phone.
 3. Add: type, press Enter; tap a suggestion. The keyboard opens by itself.
 4. Swipe a row left and right; a short swipe springs back. Scrolling never swipes.
 5. Drag a department by its handle: they fold to their names, and its products move with it.
-5b. Tick three products, open בעגלה, put two back without closing it.
+5b. Tick three products and swipe one away: all four wait at the bottom under ירדו מהרשימה, also the next day. Open ירדו, put two back without closing it.
 5c. Beside the search on top of a list open קניות קודמות: put back one product, then a whole shop, then undo.
-5b2. Tick a few and press סיום קנייה: the cart is empty on both phones and the rest is still on the list. Undo, then try החזרת הכול לרשימה in the cart. Tick everything: one big סיום קנייה.
+5b2. Tick a few and press סיום קנייה: ירדו מהרשימה is empty on both phones and the rest is still on the list. Undo, then try החזרת הכול לרשימה in the ירדו sheet. Tick everything: one big סיום קנייה.
+5b3. Type a new product on a list with the keyboard open: מוצר חדש is the first line, and Enter adds it too.
+5b4. Delete a list: its products are still in כל המוצרים and in the search. In בדיקה every department shows, with products that have no price yet.
 5b3. Tap the pencil on a product, on the list and under קניתם בעבר: the same window opens, and what you change shows on both phones.
 5d. Add four products in a row, two by tapping and two by typing: the keyboard stays open.
 5e. Leave a list open for a few minutes: the screen stays on. On the lists page it dims as usual.

@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#e9ddc9" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2f2a22" media="(prefers-color-scheme: dark)">
@@ -35,7 +35,7 @@
     <div class="field"><label for="iCat">מחלקה</label><select id="iCat"></select></div>
     <div class="field"><label for="iName">שם המוצר</label><input id="iName" maxlength="60" autocomplete="off"></div>
   </div>
-  <div class="dlg__foot"><button type="button" class="btn btn--danger" data-act="item-remove">מחיקה</button><button class="btn btn--primary btn--grow">שמירה</button></div>
+  <div class="dlg__foot"><button type="button" class="btn btn--danger" id="iRemove" data-act="item-remove">מחיקה</button><button class="btn btn--primary btn--grow">שמירה</button></div>
 </form></dialog>
 
 <input type="file" id="photoCamera" accept="image/*" capture="environment" hidden><input type="file" id="photoGallery" accept="image/*" hidden>
@@ -52,14 +52,15 @@
 </dialog>
 
 <dialog id="listsDlg" aria-labelledby="listsTitle">
-  <div class="dlg__head"><h2 id="listsTitle">ייבוא מ-OurGroceries</h2><button type="button" class="icon-btn" data-close aria-label="סגירה">✕</button></div>
+  <div class="dlg__head"><h2 id="listsTitle">ייבוא מוצרים</h2><button type="button" class="icon-btn" data-close aria-label="סגירה">✕</button></div>
   <div class="dlg__scroll dlg__pad">
     <p class="hint">באתר OurGroceries נכנסים ל-Settings ולוחצים Export Data. פותחים את הקובץ שירד ובוחרים כאן את קובץ ה-JSON שבתוכו. אפשר גם להדביק מוצרים, אחד בשורה.</p>
     <button type="button" class="btn btn--full" data-act="lists-file">בחירת קובץ</button>
     <div class="field"><label for="listsText">או הדבקה</label><textarea id="listsText" rows="4" dir="auto"></textarea></div>
+    <label class="switch"><input type="checkbox" id="listsGeneral"><span>רק לכל המוצרים, בלי רשימת קניות</span></label>
     <div id="listsPreview" class="rows"></div>
   </div>
-  <div class="dlg__foot"><button type="button" class="btn btn--primary btn--grow" id="listsApply">הוספה לרשימות</button></div>
+  <div class="dlg__foot"><button type="button" class="btn btn--primary btn--grow" id="listsApply">הוספה</button></div>
 </dialog>
 
 <dialog id="productDlg" aria-labelledby="productDlgTitle"><form id="productForm" novalidate>

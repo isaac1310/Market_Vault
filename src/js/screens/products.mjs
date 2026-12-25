@@ -3,38 +3,42 @@
    plus puts it on a shared list. */
 import { basisOf, cur, unitPriceIn } from "../units.mjs";
 import { ageLabel, esc, money, moneyU, packLabel, shortDate } from "../format.mjs";
-import { store } from "../store.mjs";
+import { lsGet, lsSet, store } from "../store.mjs";
 import { catalogue, deptOfProduct, findProduct, storeKey, view } from "../catalog.mjs";
 import { priceVerdict, rankEntries, trendOf } from "../pricing.mjs";
 import { storeStats } from "../basket.mjs";
 import { OTHER_DEPT } from "../departments.mjs";
-import { addOps, allLists, artOf, copiesOf, deptNames, family, itemId, nameKey, noteOf, removeOps } from "../family.mjs";
-import { ask, brandBar, change, commit, drawing, el, icon, openSheet, render, setScreen, thumbImg } from "../ui.mjs";
-import { openEntry, openPaste, openProduct, priceDraft } from "../forms.mjs";
+import { addOps, allLists, artOf, copiesOf, deptNames, family, itemId, nameKey, noteOf, deleteProductOps, removeOps, takeOffOps } from "../family.mjs";
+import { ask, brandBar, change, commit, commitShared, drawing, el, icon, openSheet, render, setScreen, thumbImg } from "../ui.mjs";
+import { openEntry, openPaste, openProduct } from "../forms.mjs";
+import { draftOf } from "../pickers.mjs";
 import { segments } from "./lists.mjs";
 
 export function productsHead() { return '<div class="bar bar--title">' + brandBar() + "</div>" + segments("products"); }
 /* the list the plus buttons fill: the one opened last, else the first */
-var lastList = "";
-export function rememberList(id) { lastList = id; }
+var KEY_FILL = "familyLists.last";
+export function rememberList(id) { lsSet(KEY_FILL, id); }
 function targetList() {
   if (family.status !== "ready") return null;
   var lists = allLists(family.data);
-  return lists.filter(function (l) { return l.id === lastList; })[0] || lists[0] || null;
+  return lists.filter(function (l) { return l.id === lsGet(KEY_FILL); })[0] || lists[0] || null;
 }
 function onList(name, l) { var id = l && itemId(l.id, name), x = id && family.data.items[id]; return x && !x.boughtAt ? Object.assign({ id: id }, x) : null; }
-/* Off the list again: what this screen just put there goes, and what the list
-   knew before goes back under "bought before", with its note and photo. */
+/* every list that still needs it: a product counts as listed on any of them */
+function listsWith(name) { return allLists(family.data).filter(function (l) { return onList(name, l); }); }
+/* Off the list again: what this screen just put there goes back to what it was,
+   and anything else waits at the bottom of its list. */
 var fresh = {};
 function toggleOn(name, l) {
   var x = onList(name, l), id = itemId(l.id, name), p = priced(name), copy = copiesOf(family.data, name)[0];
   if (x) {
     var back = fresh[id];
-    change("הוסר מ" + l.name + ": " + name, back === "new" && !x.note && !x.times && !x.photo ? removeOps(x) : [{ col: "items", id: id, patch: back && back !== "new" ? back : { boughtAt: 1, boughtBy: "" } }]);
+    change("ירד מ" + l.name + ": " + name, back === "new" && !x.note && !x.times && !x.photo ? removeOps(x) : back && back !== "new" ? [{ col: "items", id: id, patch: back }] : takeOffOps(x, family.me, Date.now()));
+    delete fresh[id];
     return;
   }
   var unit = copy ? copy.unit : p && (p.defaultUnit === "kg" || p.defaultUnit === "g") ? "ק״ג" : "", was = family.data.items[id];
-  if (change("נוסף ל" + l.name + ": " + name, addOps(family.data, l.id, { name: name, cat: deptOfProduct(p || { name: name }), unit: unit }, family.me))) fresh[id] = was ? { boughtAt: was.boughtAt, boughtBy: was.boughtBy } : "new";
+  if (change("נוסף ל" + l.name + ": " + name, addOps(family.data, l.id, { name: name, cat: deptOfProduct(p || { name: name }), unit: unit }, family.me))) fresh[id] = was ? { boughtAt: was.boughtAt, boughtBy: was.boughtBy, off: was.off || 0 } : "new";
 }
 function priced(name) { return store.state.products.filter(function (p) { return p.name === name; })[0] || store.state.products.filter(function (p) { return nameKey(p.name) === nameKey(name); })[0]; }
 
@@ -76,15 +80,15 @@ function listHtml(rows) {
     return words.every(function (w) { return text.indexOf(w) > -1; });
   });
   if (!list.length) return '<div class="empty"><h2>לא נמצאו מוצרים</h2><button type="button" class="btn" data-act="filters-clear">ניקוי החיפוש והסינון</button></div>';
-  var to = targetList();
-  return deptsIn(list).map(function (d) {
+  var to = targetList(), many = allLists(family.data).length > 1;
+  return (to && many ? '<button type="button" class="btn btn--text" id="toList" data-act="to-list" aria-haspopup="dialog">הפלוס מוסיף לרשימה: <b>' + esc(to.name) + "</b></button>" : "") + deptsIn(list).map(function (d) {
     var mine = list.filter(function (r) { return r.dept === d; });
     return '<section class="card card--list"><div class="dept">' + drawing(artOf(d)) + "<h2>" + esc(d) + '</h2><small class="num">' + mine.length + '</small></div><ul class="products">' + mine.map(function (r) { return productHtml(r, to); }).join("") + "</ul></section>";
   }).join("");
 }
 function productHtml(row, to) {
-  var p = row.p, r = p && rankEntries(p), top = r && r.rows[0], sub = row.note, end = "", on = !!onList(row.name, to), key = esc(p ? p.id : row.item.id);
-  if (!top) end = '<span class="row__end is-add">הוספת מחיר</span>';
+  var p = row.p, r = p && rankEntries(p), top = r && r.rows[0], sub = row.note, end = "", price = "", names = listsWith(row.name).map(function (l) { return l.name; }), on = names.length > 0, key = esc(p ? p.id : row.item.id);
+  if (!top) price = '<button type="button" class="product__price" id="price_' + key + '" data-act="product-price" data-n="' + esc(row.name) + '" aria-label="הוספת מחיר ל' + esc(row.name) + '">הוספת מחיר</button>';
   else if (top.up != null) {
     sub = (top.isBest ? "הכי זול ב" : "") + top.entry.storeName + " · " + ageLabel(top.snap.date);
     end = '<span class="row__end num"><bdi>' + moneyU(top.up) + "</bdi><small>" + r.basis.label + "</small></span>";
@@ -92,8 +96,9 @@ function productHtml(row, to) {
     sub = (p.entries.length > 1 ? p.entries.length + " מחירים" : top.entry.storeName) + " · חסר גודל אריזה";
     end = '<span class="row__end is-pack num"><bdi>' + money(top.snap.price) + "</bdi><small>מחיר אריזה</small></span>";
   }
-  return '<li class="product"><button type="button" class="product__main" id="open_' + key + '" ' + (top || p ? 'data-act="product-open" data-p="' + key + '"' : 'data-act="product-price" data-n="' + esc(row.name) + '"') + ">" + thumbImg(row.thumb) + '<span class="row__text"><b>' + esc(row.name) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</span>" + end + "</button>" +
-    '<button type="button" class="product__need" id="need_' + key + '" data-act="need" data-n="' + esc(row.name) + '" aria-pressed="' + on + '" aria-label="' + esc(row.name) + (to ? " ברשימה " + esc(to.name) : " ברשימת הקניות") + '"><span class="dot ' + (on ? "dot--on" : "dot--add") + '">' + icon(on ? "check" : "plus") + "</span></button></li>";
+  if (on) sub = "ברשימה: " + names.join(", ") + (sub ? " · " + sub : "");
+  return '<li class="product"><button type="button" class="product__main" id="open_' + key + '" ' + 'data-act="product-open" ' + (p ? 'data-p="' + key : 'data-n="' + esc(row.name)) + '">' + thumbImg(row.thumb) + '<span class="row__text"><b>' + esc(row.name) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</span>" + end + "</button>" + price +
+    '<button type="button" class="product__need" id="need_' + key + '" data-act="need" data-n="' + esc(row.name) + '" aria-pressed="' + on + '" aria-label="' + esc(row.name) + (on ? " ברשימה " + esc(names.join(", ")) : to ? " ברשימה " + esc(to.name) : " ברשימת הקניות") + '"><span class="dot ' + (on ? "dot--on" : "dot--add") + '">' + icon(on ? "check" : "plus") + "</span></button></li>";
 }
 
 export function openProductSheet(p) {
@@ -118,15 +123,21 @@ export function openProductSheet(p) {
   }
   items.push(
     { label: "הוספת מחיר", keep: true, run: function () { openEntry("add", p); } },
-    { label: "עריכת המוצר", keep: true, run: function () { openProduct(p); } },
-    /* a product on the family's lists stays there, and so stays on this screen */
-    { label: copy ? "מחיקת המחירים שלו" : "מחיקת המוצר", keep: true, danger: true, run: function () {
-      ask(copy ? "למחוק את כל המחירים של " + p.name + "? המוצר יישאר ברשימות." : "למחוק את " + p.name + " ואת כל המחירים שלו?", "מחיקה", true).then(function (yes) {
-        if (yes) commit((copy ? "נמחקו המחירים של " : "נמחק: ") + p.name, function () { store.state.products = store.state.products.filter(function (x) { return x.id !== p.id; }); });
+    { label: "עריכת המוצר", keep: true, run: function () { openProduct(p); } }
+  );
+  if (copy && p.entries.length) items.push(    { label: "מחיקת המחירים שלו", keep: true, danger: true, run: function () {
+      ask("למחוק את כל המחירים של " + p.name + "? המוצר יישאר.", "מחיקה", true).then(function (yes) {
+        if (yes) commit("נמחקו המחירים של " + p.name, function () { forget(p); });
       });
     } });
+  items.push({ label: "מחיקת המוצר", keep: true, danger: true, run: function () {
+    ask("למחוק את " + p.name + (copy ? " מכל הרשימות, אצל כל המשפחה" : "") + (p.entries.length ? ", יחד עם המחירים שלו?" : "?"), "מחיקה", true).then(function (yes) {
+      if (yes) commitShared("נמחק: " + p.name, function () { forget(p); }, deleteProductOps(family.data, p.name));
+    });
+  } });
   openSheet(p.name, items);
 }
+function forget(p) { store.state.products = store.state.products.filter(function (x) { return x.id !== p.id; }); }
 function openEntrySheet(p, e) {
   var basis = basisOf(p), v = priceVerdict(e, basis);
   var fmt = v && v.unit ? moneyU : money;
@@ -165,9 +176,17 @@ export var productActions = {
     ]);
   },
   dept: function (d) { view.filter.dept = d.v; redrawProducts(); },
-  need: function (d) { var l = targetList(); if (l) toggleOn(d.n, l); else setScreen("stores"); },
-  "product-price": function (d) { var x = copiesOf(family.data, d.n)[0]; if (x) openEntry("add", priceDraft(d.n, deptOfProduct({ name: d.n }), x.unit)); },
-  "product-open": function (d) { openProductSheet(findProduct(d.p)); },
+  need: function (d) {
+    var on = listsWith(d.n), l = on.length ? on[0] : targetList();
+    if (on.length > 1) openSheet(d.n + ", מאיזו רשימה להוריד?", on.map(function (x) { return { label: x.name, run: function () { toggleOn(d.n, x); } }; }));
+    else if (l) toggleOn(d.n, l); else setScreen("stores");
+  },
+  "to-list": function () {
+    var now = targetList();
+    openSheet("לאיזו רשימה הפלוס מוסיף?", allLists(family.data).map(function (l) { return { label: l.name, selected: l.id === now.id, run: function () { rememberList(l.id); render(); } }; }));
+  },
+  "product-price": function (d) { openEntry("add", priced(d.n) || draftOf(d.n)); },
+  "product-open": function (d) { openProductSheet(d.p ? findProduct(d.p) : draftOf(d.n)); },
   "store-clear": function () { view.filter.store = ""; render(); },
   "filters-clear": function () { view.filter = { q: "", dept: "", store: "" }; render(); },
   "go-data": function () { setScreen("data"); },

@@ -3,12 +3,12 @@
    check is: pick the product, type the price, read one word. */
 import { BASES, UNITS, basisOf } from "../units.mjs";
 import { ageLabel, esc, moneyU, todayISO, trimNum, uid } from "../format.mjs";
-import { currentShop } from "../store.mjs";
+import { currentShop, store } from "../store.mjs";
 import { applyPerKilo, deptOfProduct, deptsBySize, findProduct, perKiloEntries } from "../catalog.mjs";
 import { adoptBasis, checkPrice, usualPack } from "../pricing.mjs";
 import { OFFER_NAMES, basisForDim, blankOffer, calcVerdict, clearCompare, compare, matchingEntry, offerLabel, readOffer, saveCompare, setOfferUnit, startOffer, untouched } from "../compare.mjs";
 import { commit, el, icon, openSheet, render, shopChip, titleBar } from "../ui.mjs";
-import { likelyProducts, pickProduct, pickShop } from "../pickers.mjs";
+import { draftOf, likelyProducts, pickProduct, pickShop, unpriced } from "../pickers.mjs";
 import { openProductSheet } from "./products.mjs";
 
 var active = "c0price"; /* the field the number pad types into */
@@ -16,7 +16,7 @@ var replace = true;     /* the next digit starts the number over */
 var dept = "";          /* narrows the product buttons; stays on between checks at one counter */
 var moreOpen = {};      /* packs showing brand and sale */
 
-function product() { return compare.productId ? findProduct(compare.productId) : null; }
+function product() { return compare.productId ? findProduct(compare.productId) || (compare.draft && compare.draft.id === compare.productId ? compare.draft : null) : null; }
 /* speak the product's own terms: meat per kilo, tuna per 100 grams */
 function basisFor(o) {
   var p = product();
@@ -45,24 +45,28 @@ export function drawCheck() {
   return html + keypadHtml(v) + "</div>";
 }
 
-/* three departments, then the products: all of the chosen one, or the likeliest */
+/* every department, then the products: all of the chosen one, or the likeliest */
 function quickHtml() {
-  var all = deptsBySize(), top = all.slice(0, 3), list = likelyProducts();
+  var all = deptsBySize(), list = likelyProducts();
   if (all.indexOf(dept) < 0) dept = ""; /* renamed, deleted or emptied meanwhile */
-  function chip(c) { return '<button type="button" class="chip" data-act="check-cat" data-v="' + esc(c) + '" aria-pressed="' + (c === dept) + '">' + esc(c) + "</button>"; }
-  var more = dept && top.indexOf(dept) < 0 ? chip(dept) : all.length > 3 ? '<button type="button" class="chip" data-act="check-cats" aria-haspopup="dialog" aria-label="עוד מחלקות">עוד</button>' : "";
-  list = dept ? list.filter(function (x) { return deptOfProduct(x) === dept; }) : list.slice(0, 8);
-  return (all.length > 1 ? '<div class="chips cats" role="group" aria-label="מחלקות">' + top.map(chip).join("") + more + "</div>" : "") +
+  function chip(c) { return '<button type="button" class="chip" data-act="check-cat" data-v="' + esc(c) + '" id="cat_' + esc(c) + '" aria-pressed="' + (c === dept) + '">' + esc(c) + "</button>"; }
+  if (dept) list = list.filter(function (x) { return deptOfProduct(x) === dept; }).concat(unpriced().filter(function (r) { return r.dept === dept; }));
+  else list = list.slice(0, 8);
+  return (all.length > 1 ? '<div class="chips cats" role="group" aria-label="מחלקות"><button type="button" class="chip" id="allCats" data-act="check-cats" aria-haspopup="dialog">כל המחלקות</button>' + all.map(chip).join("") + "</div>" : "") +
     '<div class="chips" role="group" aria-label="' + (dept ? "מוצרים במחלקה " + esc(dept) : "מוצרים נפוצים") + '">' + list.map(function (x) {
-      return '<button type="button" class="chip" data-act="check-quick" data-p="' + esc(x.id) + '">' + esc(x.name) + "</button>";
-    }).join("") + "</div>";
+      return '<button type="button" class="chip" data-act="check-quick" ' + (x.entries ? 'data-p="' + esc(x.id) : 'data-n="' + esc(x.name)) + '">' + esc(x.name) + "</button>";
+    }).join("") + (list.length ? "" : '<span class="hint">אין עדיין מוצרים במחלקה הזאת</span>') + "</div>";
 }
+/* chosen from the sheet, it may be far along the row */
+function showDept() { redrawQuick(); var on = el("cat_" + dept); if (on) on.scrollIntoView({ block: "nearest", inline: "center" }); }
 /* the family's departments arrive a moment after the screen; the rest of it stays put */
 export function redrawQuick() {
   var focused = document.activeElement, act = focused && el("quick") && el("quick").contains(focused) && focused.dataset;
   if (!el("quick")) return;
+  var cats = el("quick").querySelector(".cats"), at = cats ? cats.scrollLeft : 0;
   el("quick").innerHTML = quickHtml();
-  if (act) Array.prototype.some.call(el("quick").querySelectorAll("button"), function (b) { if (b.dataset.act === act.act && b.dataset.v === act.v && b.dataset.p === act.p) { b.focus({ preventScroll: true }); return true; } });
+  cats = el("quick").querySelector(".cats"); if (cats) cats.scrollLeft = at;
+  if (act) Array.prototype.some.call(el("quick").querySelectorAll("button"), function (b) { if (b.dataset.act === act.act && b.dataset.v === act.v && b.dataset.p === act.p && b.dataset.n === act.n) { b.focus({ preventScroll: true }); return true; } });
 }
 
 function answerHtml(v) {
@@ -169,7 +173,7 @@ function nextField(f) {
 /* ---------- actions ---------- */
 function setProduct(p) {
   var switched = !!compare.productId; /* then the pack on screen belongs to the last product */
-  compare.productId = p.id;
+  compare.productId = p.id; compare.draft = findProduct(p.id) ? null : p;
   var pack = usualPack(p, currentShop()), o = compare.offers[0];
   if (pack && (compare.count === 1 || untouched(o))) { setOfferUnit(0, pack.unit); o.qty = String(pack.qty); o.size = trimNum(pack.size); }
   else if (!pack && (untouched(o) || (switched && compare.count === 1))) { var s = startOffer(p); setOfferUnit(0, s.unit); o.qty = s.qty; o.size = s.size; }
@@ -180,11 +184,12 @@ function savePrice() {
   if (!pick) return;
   if (!currentShop()) { pickShop(function (name) { if (name) savePrice(); }); return; }
   var p = product(), shop = currentShop(), o = readOffer(pick.i);
-  if (!p) { pickProduct(function (x) { compare.productId = x.id; savePrice(); }); return; }
+  if (!p) { pickProduct(function (x) { compare.productId = x.id; compare.draft = findProduct(x.id) ? null : x; savePrice(); }); return; }
   var snap = { qty: o.qty, size: o.size, unit: o.unit, price: o.price, isSale: o.isSale, date: todayISO(), regularPrice: o.regular };
   /* ready for the next item before the redraw */
   clearCompare(); moreOpen = {}; active = "c0price";
   commit("נשמר: " + p.name + " ב" + shop, function () {
+    if (!findProduct(p.id)) store.state.products.unshift(p);
     var same = matchingEntry(p, shop, snap, o.brand);
     if (same) same.history.push(snap);
     else p.entries.push({ id: uid("e"), storeName: shop, note: o.brand, migratedFrom: null, history: [snap] });
@@ -193,10 +198,10 @@ function savePrice() {
 }
 export var checkActions = {
   "check-product": function () { pickProduct(setProduct); },
-  "check-quick": function (d) { setProduct(findProduct(d.p)); },
-  "check-cat": function (d) { dept = dept === d.v ? "" : d.v; render(); },
+  "check-quick": function (d) { setProduct(d.p ? findProduct(d.p) : draftOf(d.n)); },
+  "check-cat": function (d) { dept = dept === d.v ? "" : d.v; redrawQuick(); },
   "check-cats": function () {
-    openSheet("מחלקות", deptsBySize().slice(3).map(function (c) { return { label: c, run: function () { dept = c; render(); } }; }));
+    openSheet("כל המחלקות", deptsBySize().map(function (c) { return { label: c, selected: c === dept, run: function () { dept = c; showDept(); } }; }));
   },
   "check-add": function () { compare.offers[compare.count] = blankOffer(compare.offers[0].unit); compare.count++; saveCompare(); render(); focusField(compare.offers[0].price ? "c" + (compare.count - 1) + "price" : "c0price"); },
   "check-remove": function (d) {

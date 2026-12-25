@@ -1,7 +1,7 @@
 /* קניות קודמות: what this list bought, shop by shop. One tap puts a product back
    on the list, or the whole shop. */
 import { esc, shortDate } from "../format.mjs";
-import { addManyOps, amountText, family, itemId, nameOf, shopsOf, stageOf } from "../family.mjs";
+import { addManyOps, amountText, family, itemId, justBought, nameOf, shopsOf } from "../family.mjs";
 import { pastPurchases } from "../sync.mjs";
 import { view } from "../catalog.mjs";
 import { backBar, change, goBack, icon, render, setScreen } from "../ui.mjs";
@@ -34,7 +34,7 @@ export function drawPast() {
 function dayName(at) { var d = new Date(at); return (d.getDay() === 6 ? "" : "יום ") + WEEKDAYS[d.getDay()]; }
 function dateOf(day) { var s = String(day); return shortDate(s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6)); }
 /* what a tap would do: "" = goes back on the list, else why there is nothing to do */
-function standing(p) { var x = family.data.items[itemId(view.arg, p.name)], s = x ? stageOf(x, Date.now()) : "past"; return s === "need" ? "כבר ברשימה" : s === "cart" ? "בעגלה עכשיו" : ""; }
+function standing(p) { var x = family.data.items[itemId(view.arg, p.name)], now = Date.now(); return !x ? "" : !x.boughtAt ? "כבר ברשימה" : justBought(x, now) ? "סומן עכשיו" : ""; }
 function shopHtml(s, i) {
   var open = s.day in openDays ? openDays[s.day] : i === 0, free = s.items.filter(function (p) { return !standing(p); }).length, who = [];
   s.items.forEach(function (p) { if (who.indexOf(nameOf(p.by)) < 0) who.push(nameOf(p.by)); });
