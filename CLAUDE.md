@@ -42,11 +42,13 @@ opens, and כל המוצרים), **בדיקה** (one-handed price check), הגד
 `#calc` maps to `#compare`. Schema is still **6**, and the storage keys are
 unchanged: never rename them.
 
-Colours: three looks, each phone picks one in הגדרות. "sand" (the first): denim on sand,
+Colours: five looks, each phone picks one in הגדרות. "sand" (the first): denim on sand,
 and clay as the only one that stands out. "burgundy": burgundy on butter,
 and caramel. "navy": navy on rose, and brick. Three colours in each, no more; a new
 colour goes into every look, light and dark, in `styles/app.css`. A phone that had the
-old "plum" gets "burgundy".
+old "plum" gets "burgundy". "paris" and "rustic" also have their own lettering and drawing:
+all they change beyond colours is in `styles/looks.css`, and it must leave the price check
+fitting above the number pad at 360×640.
 
 The price check is for one question — is this a good price? Keep history and tidying off it,
 and keep everything you touch in the lower half of the screen.

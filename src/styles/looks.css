@@ -1,0 +1,104 @@
+/* The two looks that change more than colours. Everything here is under its own look, so the
+   others never see it; the parts all looks share are in app.css. */
+
+/* famCart "paris" look, soft version. Three colours only, each in lighter and darker tints:
+   cream (most of the screen), dusty blue (names, headers), rose (the one thing to press, and what is ticked). */
+[data-look="paris"] {
+  --bg:#faf5ec; --card:#fffefb; --field:#fffefb; --ink:#2e3a4e; --muted:#586376; --line:#f0e9dc; --field-line:#8590a1;
+  --accent:#455a7c; --on-accent:#fff; --accent-soft:#e6ebf1; --band:#f3eadb; --head:#d5dee8; --head-ink:#354868; --head-muted:#4a5870; --track:#b9c6d5;
+  --clay:#a85468; --on-clay:#fff; --clay-soft:#f5e4e6; --clay-ink:#8f4356; --tile:#eaeef3; --sale:#8f4356; --sale-soft:#f5e4e6; --danger:#8f4356;
+  --good:#455a7c; --on-good:#fff; --high:#a85468; --on-high:#fff; --usual:#e6ebf1; --lace:#fffefb; --edge:rgba(53,72,104,.17); --hair:#b9c6d5; --radius:16px;
+  --shadow:0 1px 2px rgba(53,72,104,.06),0 4px 14px rgba(53,72,104,.06); --shadow-add:0 4px 14px rgba(168,84,104,.2);
+}
+@media (prefers-color-scheme: dark) { [data-look="paris"] {
+  --bg:#171b23; --card:#212732; --field:#171b23; --ink:#f0eadf; --muted:#b1b8c4; --line:#2f3643; --field-line:#7f8a9c;
+  --accent:#b7c8e0; --on-accent:#1b2536; --accent-soft:#313c4d; --band:#2a313e; --head:#252e3c; --head-ink:#cbd9ec; --head-muted:#b1bccb; --track:#414e62;
+  --clay:#e3a0ae; --on-clay:#36111b; --clay-soft:#472c36; --clay-ink:#f0bac5; --tile:#2e3746; --sale:#f0bac5; --sale-soft:#472c36; --danger:#f0bac5;
+  --good:#b7c8e0; --on-good:#1b2536; --high:#e3a0ae; --on-high:#36111b; --usual:#313c4d; --lace:#d3cfc6; --edge:rgba(0,0,0,.35); --hair:#414e62;
+  --shadow:0 0 0 1px #2b323e; --shadow-add:none;
+} }
+[data-look="paris"] body { font-family:"Assistant","Rubik",sans-serif; font-size:calc(17px*var(--text)); }
+[data-look="paris"] :is(h1,h2,.stack .tilerow__main b) { font-family:"Bellefair","Assistant",serif; font-weight:400 !important; }
+[data-look="paris"] .answer:not(.answer--good,.answer--high,.answer--usual) h1 { font-family:"Assistant",sans-serif; font-weight:600 !important; }
+[data-look="paris"] .item__text { font-size:calc(18px*var(--text)); } [data-look="paris"] .item__text small { font-size:calc(15px*var(--text)); }
+[data-look="paris"] #head { border-radius:0; }
+[data-look="paris"] :is(.on-stores,.on-products) #head { position:relative; }
+/* paper lace under the header */
+[data-look="paris"] #head::before, [data-look="paris"] #head::after { content:""; position:absolute; inset-inline:0; top:100%; height:14px; pointer-events:none;
+  -webkit-mask:radial-gradient(circle 1.6px at 50% 7px,#0000 96%,#000) 50% 0/15px 7px repeat-x,radial-gradient(circle at 50% 0,#0000 1.5px,#000 1.7px 7.2px,#0000 7.5px) 50% 7px/15px 7px repeat-x;
+  mask:radial-gradient(circle 1.6px at 50% 7px,#0000 96%,#000) 50% 0/15px 7px repeat-x,radial-gradient(circle at 50% 0,#0000 1.5px,#000 1.7px 7.2px,#0000 7.5px) 50% 7px/15px 7px repeat-x; }
+[data-look="paris"] #head::before { top:calc(100% + 1.5px); background:var(--edge); }
+[data-look="paris"] #head::after { background:var(--lace); }
+[data-look="paris"] main { padding-top:30px; gap:12px; }
+[data-look="paris"] .brand h1 { font-size:min(calc(41px*var(--text)),10vw); line-height:1; }
+[data-look="paris"] .bar h1 { font-size:calc(33px*var(--text)); line-height:1.1; }
+[data-look="paris"] .stack .tilerow__main b { font-size:calc(24px*var(--text)); color:var(--head-ink); line-height:1.15; }
+[data-look="paris"] .tile { border-radius:50%; }
+[data-look="paris"] .dept:not(.dept--sub) { color:var(--head-ink); }
+[data-look="paris"] .dept h2 { font-size:calc(24px*var(--text)); line-height:1.15; }
+[data-look="paris"] .answer--good h1, [data-look="paris"] .answer--high h1 { font-size:calc(44px*var(--text)); line-height:1.1; }
+/* the price check has to fit above the number pad on a 640 px phone: the lace takes 4 px, the gaps give them back */
+[data-look="paris"] .on-compare main { padding-top:16px; }
+[data-look="paris"] .check { gap:7px; min-height:calc(100dvh - 60px - var(--bar) - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+[data-look="paris"] .bag--hero.drawn { stroke:none; width:min(172px,40vw); }
+@media (max-height:700px) { [data-look="paris"] :is(.answer--good,.answer--high) h1 { font-size:calc(34px*var(--text)); } }
+/* these letters are small for their size, so every other heading gets a bigger one */
+[data-look="paris"] h2 { font-size:calc(22px*var(--text)); line-height:1.2; }
+[data-look="paris"] .dlg__head h2 { font-size:calc(25px*var(--text)); }
+
+/* famCart "rustic" look: a European country grocery with wooden crates. Three colours only, each in tints:
+   linen (most of the screen), wood brown (crates, names), olive (the one thing to press, and what is ticked). */
+[data-look="rustic"] {
+  --bg:#f7f1e5; --card:#fffdf8; --field:#fffdf8; --ink:#3b2d20; --muted:#5e4e3d; --line:#efe5d3; --field-line:#978369;
+  --accent:#67492f; --on-accent:#fff; --accent-soft:#efe2cc; --band:#dfc8a5; --head:#d8be98; --head-ink:#4a331f; --head-muted:#553f2a; --track:#bb9d73;
+  --clay:#5f6936; --on-clay:#fff; --clay-soft:#e9ebd8; --clay-ink:#4f582b; --tile:#f1e6d3; --sale:#4f582b; --sale-soft:#e9ebd8; --danger:#67492f;
+  --good:#5f6936; --on-good:#fff; --high:#67492f; --on-high:#fff; --usual:#efe2cc;
+  --plank:#c9aa7f; --post:#b8966a; --grain:rgba(103,73,47,.13); --radius:8px;
+  --shadow:0 1px 2px rgba(74,51,31,.1),0 4px 12px rgba(74,51,31,.08); --shadow-add:0 4px 12px rgba(95,105,54,.24);
+}
+@media (prefers-color-scheme: dark) { [data-look="rustic"] {
+  --bg:#1c1712; --card:#29221b; --field:#1c1712; --ink:#f3e9d9; --muted:#c1b19b; --line:#3a3127; --field-line:#8f7c66;
+  --accent:#dfc19a; --on-accent:#2e2013; --accent-soft:#41352a; --band:#46382a; --head:#3a2d20; --head-ink:#ead2ae; --head-muted:#cdb99c; --track:#5f4d3a;
+  --clay:#b4c07f; --on-clay:#20260c; --clay-soft:#3a4024; --clay-ink:#c8d398; --tile:#3c3126; --sale:#c8d398; --sale-soft:#3a4024; --danger:#dfc19a;
+  --good:#b4c07f; --on-good:#20260c; --high:#dfc19a; --on-high:#2e2013; --usual:#41352a;
+  --plank:#5a4734; --post:#6b553d; --grain:rgba(0,0,0,.17); --shadow:0 0 0 1px #352c23; --shadow-add:none;
+} }
+[data-look="rustic"] body { font-family:"Assistant","Rubik",sans-serif; font-size:calc(17px*var(--text)); }
+[data-look="rustic"] :is(h1,h2,.stack .tilerow__main b) { font-family:"Playpen Sans Hebrew","Assistant",sans-serif; font-weight:500 !important; }
+[data-look="rustic"] .answer:not(.answer--good,.answer--high,.answer--usual) h1 { font-family:"Assistant",sans-serif; font-weight:600 !important; }
+[data-look="rustic"] .item__text { font-size:calc(18px*var(--text)); } [data-look="rustic"] .item__text small { font-size:calc(15px*var(--text)); }
+/* the header is a sign of three planks */
+[data-look="rustic"] #head { border-radius:0; border-bottom:4px solid var(--post);
+  background:linear-gradient(var(--grain) 1.5px,transparent 1.5px) 0 0/100% 34px,
+   radial-gradient(ellipse 70px 3px at 22% 40%,var(--grain),transparent) 0 0/260px 34px,radial-gradient(ellipse 90px 2px at 70% 70%,var(--grain),transparent) 0 0/340px 34px,var(--head); }
+[data-look="rustic"] :is(.on-stores,.on-products) #head { position:relative; }
+[data-look="rustic"] main { padding-top:18px; gap:14px; }
+[data-look="rustic"] .brand h1 { font-size:min(calc(30px*var(--text)),7.8vw); }
+[data-look="rustic"] .bar h1 { font-size:calc(26px*var(--text)); }
+[data-look="rustic"] :is(.btn,.segs,.segs button,.chip,.news,input,select,textarea,.what) { border-radius:9px; }
+[data-look="rustic"] #foot .btn { border-radius:10px; }
+/* lists: a slat with a corner post on each side */
+[data-look="rustic"] .stack { gap:10px; }
+[data-look="rustic"] .stack .tilerow { border-radius:6px; border-inline:7px solid var(--post); }
+[data-look="rustic"] .stack .tile { background:var(--tile); border-radius:9px; }
+[data-look="rustic"] .stack .tilerow__main b { font-size:calc(20px*var(--text)); color:var(--head-ink); }
+/* a section is a crate: the name on the top slat, posts at the sides, a slat below */
+[data-look="rustic"] .card--list { border-radius:6px; border:solid var(--post); border-width:0 7px 9px; border-bottom-color:var(--plank); background:var(--card); }
+[data-look="rustic"] .dept:not(.dept--sub) { position:relative; margin-inline:-7px; padding-inline:22px; min-height:46px; color:var(--head-ink); border-bottom:2px solid var(--post);
+  background:radial-gradient(ellipse 80px 2px at 30% 28%,var(--grain),transparent),radial-gradient(ellipse 110px 2px at 68% 76%,var(--grain),transparent),var(--band); }
+[data-look="rustic"] .dept h2 { font-size:calc(20px*var(--text)); }
+[data-look="rustic"] .dept .tile { border-radius:8px; }
+[data-look="rustic"] .dept:not(.dept--sub) :is(.grip,small) { color:var(--head-muted); }
+[data-look="rustic"] :is(.label-row,.dept--sub) { color:var(--accent); }
+[data-look="rustic"] .qty span { border-radius:7px; }
+[data-look="rustic"] .answer { border-radius:8px; border-color:var(--post); }
+[data-look="rustic"] .answer--good, [data-look="rustic"] .answer--high { border:7px solid var(--post); }
+[data-look="rustic"] .keypad button { border-radius:9px; }
+/* the price check has to fit above the number pad on a 640 px phone: the edge of the sign is drawn inside it */
+[data-look="rustic"] .on-compare #head { border-bottom:0; box-shadow:inset 0 -4px var(--post); }
+[data-look="rustic"] .on-compare main { padding-top:12px; }
+[data-look="rustic"] .bag--hero.drawn { stroke:none; width:min(170px,40vw); }
+/* the sides of the crate take 14 px, and the rows give them back, so names keep their room */
+[data-look="rustic"] .card--list .item__slide .item__main { padding-inline-start:5px; }
+[data-look="rustic"] .card--list .item__slide .item__main:not(:has(+ .qty)) { padding-inline-end:5px; }
+[data-look="rustic"] .icons button { border-radius:10px; }

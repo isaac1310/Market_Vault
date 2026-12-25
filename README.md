@@ -63,6 +63,9 @@ History, the family's lists and data tidying live on the other tabs.
 - A new list is one tap on a shop, or a name for anything else. The bin beside
   "עריכה" deletes a list for everyone: it asks first, its products stay in כל המוצרים, and undo brings it all back. Notes belong to
   the product, so every list shows the same one.
+- Every list has a drawing. The app guesses it from the name or the shop, and a tap on
+  another one, when making or editing the list, sets it for the whole family
+  (`LIST_ICONS` in `departments.mjs`; its ids are saved, so they never change).
 - The add screen shows what this list had before, then all the products by
   department, so nothing has to be looked up elsewhere. It stays open: tap or type
   one product after another, and go back when done.
@@ -163,7 +166,7 @@ since v8; the logic and its checks are kept for a later version.
 | Path | What it is |
 |---|---|
 | `src/index.html` | Page shell and dialogs |
-| `src/styles/` | `fonts.css`, and `app.css`: one design, light and dark |
+| `src/styles/` | `fonts.css`, `app.css` (the design, and the looks that are colours only), `looks.css` (the two looks with their own lettering) |
 | `src/js/units, format, schema, seed, store` | Units, text, data format and migrations, localStorage |
 | `src/js/catalog, pricing, basket, compare, paste` | The logic. No DOM access |
 | `src/js/family, departments, backup` | The lists: data, changes, undo, search, import, departments, and their part of the backup file. No DOM, no network |
@@ -175,7 +178,7 @@ since v8; the logic and its checks are kept for a later version.
 | `src/js/ui, gestures, pickers, forms, bag, screens/` | Drawing, dialogs, swipe and drag, and the screens |
 | `firestore.rules` | Who may read and write the lists |
 | `src/js/selftest.mjs` | The logic suite |
-| `assets/` | Icons, the self-hosted Rubik subsets, and the vendored Firebase SDK |
+| `assets/` | Icons, the self-hosted fonts (Rubik, and Assistant, Bellefair and Playpen Sans Hebrew for two looks; subsets, with their licences), and the vendored Firebase SDK |
 | `build.mjs` | Runs the suite, joins the modules, writes `deploy/` and `vault-mart.html` |
 | `tests/` | `run.mjs` runs the suite in Node; the test plans are the human pass |
 | `docs/`, `ENHANCEMENT-PLAN.md`, `UI-TEST-PLAN.md` | History: reviews and plans for v7.0 and earlier |

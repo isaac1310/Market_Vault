@@ -12,7 +12,8 @@ export function applyTextSize() { document.documentElement.dataset.text = textSi
 /* `bar` is the strip of the phone above the app, light and dark; the colours
    themselves are in styles/app.css, and index.html sets the look before the first drawing */
 var KEY_LOOK = "familyLists.look";
-export var LOOKS = [{ id: "sand", label: "כחול וחול", bar: ["#e9ddc9", "#2f2a22"] }, { id: "burgundy", label: "בורדו וקרמל", bar: ["#f0dfbd", "#3b2d2e"] }, { id: "navy", label: "כחול עמוק וורוד", bar: ["#f0d6d1", "#2f3137"] }];
+export var LOOKS = [{ id: "sand", label: "כחול וחול", bar: ["#e9ddc9", "#2f2a22"] }, { id: "burgundy", label: "בורדו וקרמל", bar: ["#f0dfbd", "#3b2d2e"] }, { id: "navy", label: "כחול עמוק וורוד", bar: ["#f0d6d1", "#2f3137"] },
+  { id: "paris", label: "מאפייה פריזאית", bar: ["#d5dee8", "#252e3c"] }, { id: "rustic", label: "מכולת כפרית", bar: ["#d8be98", "#3a2d20"] }];
 var WAS_LOOK = "plum"; /* until 8.12.0; whoever had it gets the red one */
 export function lookNow() { var id = lsGet(KEY_LOOK); if (id === WAS_LOOK) id = "burgundy"; return LOOKS.some(function (l) { return l.id === id; }) ? id : LOOKS[0].id; }
 export function setLook(id) { lsSet(KEY_LOOK, id); applyLook(); }

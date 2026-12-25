@@ -9,6 +9,7 @@ import { SCHEMA_VERSION, mergeInto, migrateV1, normalizeState, validateImport } 
 import { KEY_EXPORTED, backupOverdue, currentShop, lastExportDate, lsSet, save, store } from "./store.mjs";
 import { applyPerKilo, catalogue, deptOfProduct, deptsBySize, filterHidesProduct, perKiloEntries, productNameTaken, storeCounts, storeKey, storeNames, view } from "./catalog.mjs";
 import { adoptBasis, checkPrice, median, priceVerdict, rankEntries, trendOf, usualPack } from "./pricing.mjs";
+import { LIST_ICONS, iconOf, listIcon } from "./departments.mjs";
 import { basketFor, basketRanking, bestSplit, storeStats } from "./basket.mjs";
 import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit, startOffer } from "./compare.mjs";
 import { parseProductPaste, pastePrompt } from "./paste.mjs";
@@ -893,6 +894,14 @@ export function selfTests() {
     ok = ok && deptNames(d).indexOf("ירק") < 0 && deptOf(d, "גזר") === "אחר" && deptsToAdd(d)[0] === "ירקות ופירות";
     applyOps(d, addDeptOps(d, "שתייה")); applyOps(d, renameDeptOps(d, "שתייה", "בקבוקים"));
     return ok && deptOf(d, "קולה") === "בקבוקים" && deptsToAdd(d).indexOf("שתייה") < 0;
+  });
+  t("a list's drawing: guessed from its name and shop until someone picks one, kept by a backup, no shop's name is overruled", function () {
+    var d = emptyFamily(), n = function (name, stores) { return iconOf({ name: name, stores: stores || [] }); };
+    var guessed = n("סופר") === "basket" && n("רשימת סילבסטר") === "party" && n("חנות אסיאתית") === "asian" && n("סופר-פארם") === "care" && n("איקאה מתנות") === "home" && n("KSP") === "tech" && n("דברים", ["איקאה"]) === "home";
+    applyOps(d, newListOps(d, "a", "סופר", [], "gift").concat(newListOps(emptyFamily(), "b", "לחם", [])));
+    var file = readListsBackup({ familyLists: JSON.parse(JSON.stringify(listsBackup(d, [], {}, NOW))) }), again = emptyFamily(); applyOps(again, restorePlan(again, file, []).ops);
+    return guessed && iconOf(d.lists.a) === "gift" && !("icon" in d.lists.b) && iconOf(d.lists.b) === "bakery" && again.lists.a.icon === "gift" && !("icon" in again.lists.b) &&
+      iconOf({ name: "סופר", stores: [], icon: "from-a-newer-version" }) === "basket" && LIST_ICONS.every(function (x) { return !!listIcon(x.id); });
   });
   t("גיבוי — הרשימות חוזרות במלואן למשפחה ריקה, והקובץ עדיין נקרא כקובץ מחירים", function () {
     var d = familyOf(["מלפפון", "אורז"]), pic = "data:image/webp;base64,AAAA", b = itemId("b", "קולה");

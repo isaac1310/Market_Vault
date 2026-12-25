@@ -387,6 +387,11 @@ button.item__main { cursor: pointer; }
 .group { display: grid; gap: 8px; }
 .group .hint { margin-top: -6px; }
 .chips--wrap { flex-wrap: wrap; }
+/* the drawing of a list */
+.icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; }
+.icons button { min-height: 50px; padding: 0; border: 0; border-radius: 16px; background: none; display: grid; place-items: center; cursor: pointer; }
+.icons .tile { width: 46px; height: 46px; background: var(--card); }
+.icons [aria-pressed="true"] .tile { background: var(--accent); color: var(--on-accent); }
 .stepper { display: flex; align-items: center; gap: 8px; }
 .stepper output { min-width: 50px; text-align: center; font-size: calc(25px * var(--text)); font-weight: 600; }
 .stepper select { flex: 1; }

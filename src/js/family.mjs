@@ -259,8 +259,9 @@ export function moveDeptOps(data, listId, dept, ref, after) {
   order.splice(order.indexOf(ref) + (after ? 1 : 0), 0, dept);
   return [{ col: "lists", id: listId, patch: { depts: order } }];
 }
-export function newListOps(data, id, name, stores) {
-  return [{ col: "lists", id: id, set: { name: name, stores: stores, depts: deptNames(data), pos: lastPos(allLists(data)) + 1 } }];
+/* `icon`: the drawing someone picked. Without one the app goes by the name (`iconOf`). */
+export function newListOps(data, id, name, stores, icon) {
+  return [{ col: "lists", id: id, set: Object.assign({ name: name, stores: stores, depts: deptNames(data), pos: lastPos(allLists(data)) + 1 }, icon ? { icon: icon } : {}) }];
 }
 /* its products stay in the general list, and undo has them all in their places */
 export function deleteListOps(data, listId) { return [{ col: "lists", id: listId, del: true }]; }

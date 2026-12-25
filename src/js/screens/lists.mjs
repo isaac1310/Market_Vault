@@ -2,7 +2,7 @@
 import { esc } from "../format.mjs";
 import { store } from "../store.mjs";
 import { neededProducts } from "../basket.mjs";
-import { listIcon } from "../departments.mjs";
+import { iconOf, listIcon } from "../departments.mjs";
 import { addManyOps, allLists, deptOf, family, itemsIn, members, moveListOps, nameOf } from "../family.mjs";
 import { joinPrices, pricesToShare } from "../prices.mjs";
 import { leaveFamily, openDemo, reconnect, signIn, warmUp } from "../sync.mjs";
@@ -59,7 +59,7 @@ export function drawLists() {
 }
 function listRow(l) {
   var n = l.left;
-  return '<li class="tilerow" data-key="list|' + l.id + '"><button type="button" class="tilerow__main" id="list_' + l.id + '" data-screen="list/' + l.id + '">' + drawing(listIcon(l.stores.concat(l.name))) + "<b>" + esc(l.name) + "</b>" +
+  return '<li class="tilerow" data-key="list|' + l.id + '"><button type="button" class="tilerow__main" id="list_' + l.id + '" data-screen="list/' + l.id + '">' + drawing(listIcon(iconOf(l))) + "<b>" + esc(l.name) + "</b>" +
     (n ? '<span class="count num" aria-label="' + n + ' לקנות">' + n + "</span>" : "") + "</button>" + gripBtn("list_grip_" + l.id, l.name) + "</li>";
 }
 export function gripBtn(id, label) {
