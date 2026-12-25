@@ -1,8 +1,9 @@
-/* One list, at home and in the shop alike. A tap puts a product in the cart, a
-   second one in the cart sheet takes it out; there is no shopping mode. One
-   button ends the shop and clears the cart, and it clears by itself too. */
+/* One list, at home and in the shop alike. A tap marks a product as bought, the
+   cross takes it off without buying, and either way it waits at the bottom, one
+   tap from coming back; there is no shopping mode. One button ends the shop and
+   clears the bottom. */
 import { esc } from "../format.mjs";
-import { LIST_UNITS, amountText, artOf, deleteListOps, dropOps, editOps, family, finishOps, itemId, itemsIn, nameKey, nameOf, noteOf, notesOf, returnAllOps, stepQty, takeOffOps, tapOps, viewOf, REMOVED } from "../family.mjs";
+import { LIST_UNITS, amountText, artOf, byDept, deleteListOps, deptOrder, dropOps, editOps, family, finishOps, itemId, itemsIn, knownDept, nameKey, nameOf, noteOf, notesOf, returnAllOps, stepQty, takeOffOps, tapOps, viewOf, REMOVED } from "../family.mjs";
 import { productNameTaken, view } from "../catalog.mjs";
 import { store } from "../store.mjs";
 import { NEW_DEPT, fillDepts } from "../pickers.mjs";
@@ -37,14 +38,15 @@ export function drawList() {
   }).join("");
   /* what came off the list, whoever took it off, until someone clears it */
   if (v.off.length) html += '<section class="card card--list card--off"><div class="dept"><h2>ירדו מהרשימה</h2><small>לחיצה מחזירה לרשימה</small></div>' + v.off.map(function (x) {
-    return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', החזרה לרשימה">' + offDot(x) + '<span class="item__text"><s>' + esc(x.name) + "</s></span></button>" + photoBtn(x) + editBtn(x));
+    return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', החזרה לרשימה">' + offDot(x) + '<span class="item__text"><s>' + esc(x.name) + "</s></span></button>" + photoBtn(x) + editBtn(x) + backBtn(x));
   }).join("") + (v.need.length || !v.done ? '<div class="off__end">' + finishBtn("btn--full") + "</div>" : "") + "</section>";
-  if (v.past.length) html += '<section class="card card--list"><div class="dept"><h2>קניתם בעבר</h2><small>לחיצה מחזירה לרשימה</small></div>' + past.map(function (x) {
-    return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', החזרה לרשימה"><span class="dot dot--add">' + icon("plus") + '</span><span class="item__text">' + esc(x.name) + "</span></button>" + photoBtn(x) + editBtn(x));
-  }).join("") + (past.length < v.past.length ? '<button type="button" class="btn btn--text btn--full" data-act="past-all">עוד ' + (v.past.length - past.length) + "</button>" : "") + "</section>";
+  if (v.past.length) html += '<section class="card card--list"><div class="dept"><h2>קניתם בעבר</h2><small>לחיצה מחזירה לרשימה</small></div>' + byDept(deptOrder(family.data, l), past, function (x) { return knownDept(family.data, x.cat); }).map(function (g) { return '<div class="dept dept--sub"><h3>' + esc(g.dept) + "</h3></div>" + g.items.map(pastRow).join(""); }).join("") + (past.length < v.past.length ? '<button type="button" class="btn btn--text btn--full" data-act="past-all">עוד ' + (v.past.length - past.length) + "</button>" : "") + "</section>";
   if (el("itemDlg").open) drawPhotoField();
   if (el("cartDlg").open) drawOff(); /* someone else may be ticking too */
   return html;
+}
+function pastRow(x) {
+  return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', החזרה לרשימה"><span class="dot dot--add">' + icon("plus") + '</span><span class="item__text">' + esc(x.name) + "</span></button>" + photoBtn(x) + editBtn(x));
 }
 /* bought, or taken off without buying */
 function offDot(x) { return x.off === REMOVED ? '<span class="dot dot--off">' + icon("close") + "</span>" : '<span class="dot dot--done">' + icon("check") + "</span>"; }
@@ -59,12 +61,14 @@ function photoBtn(x, face) {
   return pic ? '<button type="button" class="photo-btn" id="photo_' + esc(x.id) + '" data-act="photo-open" data-i="' + esc(x.id) + '" aria-label="תמונה של ' + esc(x.name) + '">' + pic + (face || "") + "</button>" : "";
 }
 function editBtn(x) { return '<button type="button" class="icon-btn edit-btn" id="edit_' + esc(x.id) + '" data-act="item-edit" data-i="' + esc(x.id) + '" aria-label="עריכת ' + esc(x.name) + '">' + icon("pencil") + "</button>"; }
+/* down to the bottom of the list without buying, and back up: the same place on both rows */
+function offBtn(x) { return '<button type="button" class="icon-btn off-btn" id="off_' + esc(x.id) + '" data-act="item-off" data-i="' + esc(x.id) + '" aria-label="הורדת ' + esc(x.name) + ' מהרשימה">' + icon("close") + "</button>"; }
+function backBtn(x) { return '<button type="button" class="icon-btn off-btn off-btn--back" id="back_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="החזרת ' + esc(x.name) + ' לרשימה">' + icon("undo") + "</button>"; }
 function needRow(x, note) {
   /* who added it sits on the photo when there is one, so the name keeps its room */
   var face = x.by === family.me ? "" : faceOf(x.by), photo = photoBtn(x, face);
-  return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', סימון שנקנה"><span class="dot"></span><span class="item__text">' + esc(x.name) + (note ? "<small>" + esc(note) + "</small>" : "") + "</span>" +
-    (photo ? "" : face) + "</button>" + photo +
-    '<button type="button" class="qty" id="qty_' + esc(x.id) + '" data-act="item-edit" data-i="' + esc(x.id) + '" aria-label="כמות של ' + esc(x.name) + ", " + esc(amountText(x)) + '"><span class="num">' + esc(amountText(x)) + "</span></button>" + editBtn(x));
+  return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', סימון שנקנה"><span class="dot"></span><span class="item__text">' + esc(x.name) + (photo ? "" : face) + (note ? "<small>" + esc(note) + "</small>" : "") + "</span></button>" + photo +
+    '<button type="button" class="qty" id="qty_' + esc(x.id) + '" data-act="item-edit" data-i="' + esc(x.id) + '" aria-label="כמות של ' + esc(x.name) + ", " + esc(amountText(x)) + '"><span class="num">' + esc(amountText(x)) + "</span></button>" + editBtn(x) + offBtn(x));
 }
 export function listFoot() {
   if (!listHere()) return "";
@@ -133,6 +137,7 @@ export var listActions = {
     var x = itemById(d.i);
     if (x) change((x.boughtAt ? "חזר לרשימה: " : "סומן: ") + x.name, tapOps(x, family.me, Date.now()));
   },
+  "item-off": function (d) { removeItem(d.i); },
   "item-edit": function (d) { var x = itemById(d.i); if (x) openItem(x); },
   "item-less": function () { shown.unit = el("iUnit").value; shown.qty = stepQty(shown, -1); drawQty(); },
   "item-more": function () { shown.unit = el("iUnit").value; shown.qty = stepQty(shown, 1); drawQty(); },

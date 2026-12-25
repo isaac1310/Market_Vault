@@ -10,7 +10,7 @@ import { adoptBasis, checkPrice, median, priceVerdict, rankEntries, trendOf, usu
 import { basketFor, basketRanking, bestSplit, storeStats } from "./basket.mjs";
 import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit, startOffer } from "./compare.mjs";
 import { parseProductPaste, pastePrompt } from "./paste.mjs";
-import { CART_MS, takeOffOps, addGeneralOps, generalItems, copiesOf, dropOps, deleteProductOps, looseKey, family, finishOps, firstName, returnAllOps, noteOf, removeOps, deptNames, deptsToAdd, knownDept, missingDepts, photosIn, removePhotoOps, setPhotoOps, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, tapOps, viewOf } from "./family.mjs";
+import { CART_MS, takeOffOps, addGeneralOps, generalItems, copiesOf, dropOps, deleteProductOps, looseKey, family, finishOps, firstName, returnAllOps, noteOf, removeOps, deptNames, deptsToAdd, knownDept, missingDepts, photosIn, removePhotoOps, setPhotoOps, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, toAdd, tapOps, viewOf } from "./family.mjs";
 import { offersDemo } from "./config.mjs";
 import { SEED_V1 } from "./seed.mjs";
 import { agreedPrices, settlePrices, sharedPrices, untouchedSeed } from "./prices.mjs";
@@ -628,6 +628,18 @@ export function selfTests() {
   t("רשימה — חיפוש: מתחיל ב... קודם, בלי כפילויות עם המחירון", function () {
     var d = familyOf(["חלב"]), r = suggest(d, [product("חלב", [], { category: "חלב" }), product("אורז חלבי", [])], "a", "חל", 8).map(function (x) { return x.name; });
     return r[0] === "חלב" && r.filter(function (n) { return n === "חלב"; }).length === 1 && r.indexOf("אורז חלבי") > 0;
+  });
+  t("הוספה — קודם מה שהרשימה כבר קנתה, אחר כך כל המוצרים לפי מחלקות", function () {
+    var d = familyOf(["חלב", "לחם", "גזר"]), a = function (n) { return d.items[itemId("a", n)]; };
+    Object.assign(a("לחם"), { boughtAt: 5, times: 1 }); Object.assign(a("גזר"), { boughtAt: 9, times: 4 });
+    applyOps(d, addGeneralOps(d, { name: "אקונומיקה", cat: "ניקיון" }, "me"));
+    var r = toAdd(d, [product("מלפפון", [], { category: "ירקות ופירות" })], "a"), all = r.groups.reduce(function (n, g) { return n.concat(g.items.map(function (x) { return x.name; })); }, []);
+    return r.used.map(function (x) { return x.name; }).join() === "גזר,לחם" && ["חלב", "לחם", "גזר", "אקונומיקה", "מלפפון"].every(function (n) { return all.filter(function (y) { return y === n; }).length === 1; }) && r.groups.every(function (g) { return g.items.length && g.items.every(function (x) { return x.cat === g.dept; }); });
+  });
+  t("הוספה — משפחה עם הרבה מוצרים רואה רק את שלה, וחדשה גם מוצרים נפוצים", function () {
+    var names = []; for (var i = 0; i < 40; i++) names.push("מוצר " + i);
+    function count(d) { return toAdd(d, [], "a").groups.reduce(function (n, g) { return n + g.items.length; }, 0); }
+    return count(familyOf(names)) === 40 && count(familyOf([])) > 10;
   });
   t("הערה — אחת לכל מוצר בכל הרשימות, ושתי הערות שונות נשמרות יחד", function () {
     var d = familyOf(["חלב", "לחם"]), a = itemId("a", "חלב"), b = itemId("b", "חלב");

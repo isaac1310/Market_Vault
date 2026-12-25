@@ -121,9 +121,7 @@ export function viewOf(data, listId, now) {
   function stage(s) { return all.filter(function (x) { return stageOf(x, now) === s; }); }
   function newest(a, b) { return b.boughtAt - a.boughtAt || byPos(a, b); }
   var need = stage("need"), off = stage("off").sort(newest), done = off.filter(function (x) { return justBought(x, now); }).length, total = need.length + done;
-  var groups = deptOrder(data, list).map(function (d) {
-    return { dept: d, items: need.filter(function (x) { return knownDept(data, x.cat) === d; }) };
-  }).filter(function (g) { return g.items.length; });
+  var groups = byDept(deptOrder(data, list), need, function (x) { return knownDept(data, x.cat); });
   return { need: need, off: off, done: done, past: stage("past").sort(newest), groups: groups, total: total, pct: total ? Math.round(done / total * 100) : 0 };
 }
 export function amountText(item) { return qtyText(item.qty) + " " + (item.qty === 1 && item.unit === "אריזות" ? "אריזה" : item.unit); }
@@ -322,8 +320,8 @@ export function invertOps(data, ops) {
    What this list knows, then the other lists, then the price catalogue, then
    common products. One line per name. The words can come in any order, and a
    product is found by its note too. */
-export function suggest(data, products, listId, query, limit) {
-  var seen = {}, out = [], q = nameKey(query), notes = notesOf(data);
+function knownTo(data, products, listId) {
+  var seen = {}, out = [], notes = notesOf(data);
   function add(name, cat, unit, times, from) {
     var k = nameKey(name), had = seen[k];
     if (k && !had) { had = seen[k] = { name: name, cat: cat, unit: unit, times: times || 0, order: out.length }; out.push(had); }
@@ -333,7 +331,27 @@ export function suggest(data, products, listId, query, limit) {
   var mine = itemsIn(data, listId), others = rowsOf(data.items).filter(function (x) { return x.list !== listId; });
   mine.concat(others).forEach(function (x) { add(x.name, knownDept(data, x.cat), x.unit, x.times, x); });
   products.forEach(function (p) { add(p.name, deptOf(data, p.name, p.category), p.defaultUnit === "kg" || p.defaultUnit === "g" ? "ק״ג" : LIST_UNITS[0]); });
+  var own = out.length;
   commonProducts().forEach(function (c) { add(c.name, deptOf(data, c.name, c.cat), LIST_UNITS[0]); });
+  return { all: out, own: out.slice(0, own) };
+}
+/* What the add screen shows before anything is typed: what this list had before
+   (the most bought first), then every product the family has, by department in
+   this list's walking order. A family that has only just started gets the common
+   products too. */
+var FEW = 30;
+export function toAdd(data, products, listId) {
+  var known = knownTo(data, products, listId), rows = known.own.length < FEW ? known.all : known.own, byKey = {};
+  rows.forEach(function (x) { byKey[nameKey(x.name)] = x; });
+  var used = itemsIn(data, listId).filter(function (x) { return x.boughtAt; }).sort(function (a, b) { return (b.times || 0) - (a.times || 0) || b.boughtAt - a.boughtAt; }).map(function (x) { return byKey[nameKey(x.name)]; });
+  return { used: used, groups: byDept(deptOrder(data, data.lists[listId]), rows.slice().sort(function (a, b) { return a.name.localeCompare(b.name, "he"); }), function (x) { return x.cat; }) };
+}
+/* rows under their departments, in the given order, the empty ones left out */
+export function byDept(order, rows, deptFor) {
+  return order.map(function (d) { return { dept: d, items: rows.filter(function (x) { return deptFor(x) === d; }) }; }).filter(function (g) { return g.items.length; });
+}
+export function suggest(data, products, listId, query, limit) {
+  var out = knownTo(data, products, listId).all, q = nameKey(query);
   if (!q) {
     out = out.filter(function (x) { return !data.items[itemId(listId, x.name)] || data.items[itemId(listId, x.name)].boughtAt; });
     out.sort(function (a, b) { return b.times - a.times || a.order - b.order; });

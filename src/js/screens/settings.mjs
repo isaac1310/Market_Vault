@@ -11,7 +11,7 @@ import { OTHER_DEPT } from "../departments.mjs";
 import { listsBackup, readListsBackup, restorePlan } from "../backup.mjs";
 import { pricesJoined } from "../prices.mjs";
 import { familyExtras, pastPurchases } from "../sync.mjs";
-import { TEXT_SIZES, setTextSize, textSize } from "../phone.mjs";
+import { LOOKS, TEXT_SIZES, lookNow, setLook, setTextSize, textSize } from "../phone.mjs";
 import { newShop } from "../pickers.mjs";
 import { startFillQueue } from "../forms.mjs";
 
@@ -75,6 +75,11 @@ function textSizeHtml() {
     return '<button type="button" id="text_' + t.id + '" data-act="text-size" data-n="' + t.id + '" aria-pressed="' + (textSize() === t.id) + '" style="font-size:' + (14 + i * 2) + 'px">' + t.label + "</button>";
   }).join("") + "</div></section>";
 }
+function lookHtml() {
+  return '<section class="card"><div><h2 id="lookTitle">צבעים</h2><p class="hint">בטלפון הזה בלבד. כל אחד במשפחה בוחר לעצמו.</p></div><div class="segs segs--card" role="group" aria-labelledby="lookTitle">' + LOOKS.map(function (l) {
+    return '<button type="button" id="look_' + l.id + '" data-act="look" data-n="' + l.id + '" aria-pressed="' + (lookNow() === l.id) + '"><span class="swatch" data-look="' + l.id + '" aria-hidden="true"><i></i><i></i><i></i></span>' + l.label + "</button>";
+  }).join("") + "</div></section>";
+}
 function deptsHtml() {
   var all = deptNames(family.data);
   return '<details class="card" data-keep="depts"' + (expanded.depts ? " open" : "") + "><summary>מחלקות (" + all.length + ')</summary><p class="hint">משותפות לכל המשפחה. לוחצים על מחלקה כדי לשנות את השם או למחוק.</p><div class="rows" id="deptRows">' + all.map(function (d) {
@@ -85,7 +90,7 @@ function deptsHtml() {
 
 var expanded = {};
 export function drawSettings() {
-  var missing = incompleteEntries().length, kilo = perKiloEntries().length, last = lastExportDate(), html = familyHtml() + textSizeHtml();
+  var missing = incompleteEntries().length, kilo = perKiloEntries().length, last = lastExportDate(), html = familyHtml() + lookHtml() + textSizeHtml();
   if (missing) html += '<section class="card"><div><h2>' + (missing === 1 ? "מחיר אחד לא משתתף בהשוואה" : missing + " מחירים לא משתתפים בהשוואה") + '</h2><p class="hint">חסר להם גודל אריזה, ולכן אי אפשר לדעת מה באמת זול.</p></div>' +
     (kilo ? '<button type="button" class="btn btn--primary btn--full" data-act="per-kilo">' + (kilo === 1 ? "מחיר אחד רשום" : kilo + " מהם רשומים") + " ״לקילו״. להשלים אותם</button>" : "") +
     '<button type="button" class="btn btn--full' + (kilo ? "" : " btn--primary") + '" data-act="fill-queue">השלמה אחד אחד</button></section>';
@@ -204,6 +209,7 @@ function restore() {
 }
 
 export var settingsActions = {
+  look: function (d) { setLook(d.n); render(); },
   "text-size": function (d) { setTextSize(d.n); render(); },
   "member-add": addMember, member: function (d) { openMember(d.m); }, "lists-in": openListsIn, "lists-file": function () { el("listsFile").click(); },
   "fill-queue": startFillQueue,

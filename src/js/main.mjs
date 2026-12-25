@@ -14,7 +14,7 @@ import { drawProducts, productActions, productsHead, redrawProducts, rememberLis
 import { drawLists, dropList, listsActions, listsHead } from "./screens/lists.mjs";
 import { listActions, listFoot, listHead, removeItem, wireList } from "./screens/list.mjs";
 import { addActions, addHead, drawAdd, drawListScreen, newSearch, redrawAdd, redrawListScreen, wireAdd } from "./screens/additem.mjs";
-import { applyTextSize, keepAwake } from "./phone.mjs";
+import { applyLook, applyTextSize, keepAwake } from "./phone.mjs";
 import { photoActions, wirePhotos } from "./screens/photos.mjs";
 import { deptActions, wireDepts } from "./screens/depts.mjs";
 import { closeOpening, showOpening } from "./loader.mjs";
@@ -41,7 +41,6 @@ function show(address) {
   if (address !== view.address) newSearch();
   setScreen(address);
   if (view.screen === "list") rememberList(view.arg);
-  if (view.screen === "add") document.getElementById("addQ") && document.getElementById("addQ").focus();
   if (/^(stores|list)$/.test(view.screen)) lsSet(KEY_LAST, view.address);
 }
 document.addEventListener("click", function (ev) {
@@ -67,7 +66,7 @@ wireGestures({
 
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 wireDialogs(); wireForms(); wireCheck(); wireProducts(); wireList(); wireAdd(); wireEdit(); wireDepts(); wirePhotos(); wireSettings();
-applyTextSize();
+applyTextSize(); applyLook();
 load();
 loadCompare();
 startPrices(redrawShared);

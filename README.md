@@ -63,8 +63,9 @@ History, the family's lists and data tidying live on the other tabs.
 - A new list is one tap on a shop, or a name for anything else. The bin beside
   "עריכה" deletes a list for everyone: it asks first, its products stay in כל המוצרים, and undo brings it all back. Notes belong to
   the product, so every list shows the same one.
-- Adding stays on the add screen: tap or type one product after another, and go
-  back when done.
+- The add screen shows what this list had before, then all the products by
+  department, so nothing has to be looked up elsewhere. It stays open: tap or type
+  one product after another, and go back when done.
 - A family can add, rename and delete departments, the built-in ones too (all but
   "אחר"), from a list's edit screen or the settings, and add one from a product's
   sheet. The ready-made ones (deli, bread, drinks, pantry,
@@ -74,9 +75,12 @@ History, the family's lists and data tidying live on the other tabs.
   shows a tiny one that travels with the product, and the full one is read only
   when someone opens it.
 - Lists with nothing to buy stand last. The screen stays on while a list is open.
+- One tap takes a product down to "ירדו מהרשימה": on the product when it was
+  bought, on its cross when it was not. One tap there brings it back.
 - Swipe a product either way to remove it, tap its pencil (or its quantity) to edit
   it or change its department, which then changes in every list that has it. Dragging moves whole departments (and whole lists), never
-  single products: they fold to their names while one is held.
+  single products: hold the handle for a moment, and they fold to their names. A
+  quick touch or a scroll over a handle moves nothing.
 - Undo writes the opposite of its own change only, so it never overwrites what
   someone else did in the meantime. An item's id is made from its name, so two
   phones adding the same product at once add it once.
@@ -136,7 +140,7 @@ since v8; the logic and its checks are kept for a later version.
 | `src/js/family, departments, backup` | The lists: data, changes, undo, search, import, departments, and their part of the backup file. No DOM, no network |
 | `src/js/sync, config, demo` | Where the lists come from: Firebase, or test data on the device |
 | `src/js/prices` | The shared prices: comparing this phone with the family |
-| `src/js/phone, loader, photo` | Text size and keeping the screen on; the moving cart; shrinking photos |
+| `src/js/phone, loader, photo` | Text size, colours and keeping the screen on; the moving cart; shrinking photos |
 | `src/js/ui, gestures, pickers, forms, bag, screens/` | Drawing, dialogs, swipe and drag, and the screens |
 | `firestore.rules` | Who may read and write the lists |
 | `src/js/selftest.mjs` | The logic suite |

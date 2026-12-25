@@ -8,7 +8,7 @@ The logic suite covers the data. These need a person and a phone.
 2. Close the app and open it again: still signed in, and on the list you left.
 3. Add: type, press Enter; tap a suggestion. The keyboard opens by itself.
 4. Swipe a row left and right; a short swipe springs back. Scrolling never swipes.
-5. Drag a department by its handle: they fold to their names, and its products move with it.
+5. Hold a department by its handle for a moment, then drag: they fold to their names, and its products move with it.
 5b. Tick three products and swipe one away: all four wait at the bottom under ירדו מהרשימה, also the next day. Open ירדו, put two back without closing it.
 5c. Beside the search on top of a list open קניות קודמות: put back one product, then a whole shop, then undo.
 5b2. Tick a few and press סיום קנייה: ירדו מהרשימה is empty on both phones and the rest is still on the list. Undo, then try החזרת הכול לרשימה in the ירדו sheet. Tick everything: one big סיום קנייה.

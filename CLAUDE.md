@@ -42,7 +42,9 @@ opens, and כל המוצרים), **בדיקה** (one-handed price check), הגד
 `#calc` maps to `#compare`. Schema is still **6**, and the storage keys are
 unchanged: never rename them.
 
-Colours: denim on sand, and clay as the only one that stands out. Three, no more.
+Colours: two looks, each phone picks one in הגדרות. "sand" (the first): denim on sand,
+and clay as the only one that stands out. "plum": plum on blush, and teal. Three colours
+in each, no more; a new colour goes into both, light and dark, in `styles/app.css`.
 
 The price check is for one question — is this a good price? Keep history and tidying off it,
 and keep everything you touch in the lower half of the screen.
