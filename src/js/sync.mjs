@@ -9,6 +9,7 @@ import { FIREBASE } from "./config.mjs";
 import { applyOps, emptyFamily, family, photosIn } from "./family.mjs";
 import { demoFamily } from "./demo.mjs";
 import { photosInTrash } from "./trash.mjs";
+import { noNews } from "./news.mjs";
 import { lsGet, lsSet } from "./store.mjs";
 
 export var KEY_SIGNED = "familyLists.signedIn"; /* "1" once this phone has signed in, "demo" while it tries the test data */
@@ -76,6 +77,7 @@ function dropLoosePhotos(before, ops) {
 export function sendOps(ops) {
   var held = photosIn(family.data);
   ops.forEach(function (o) { if (o.col === "photos" && o.set && o.set.image) photos[o.id] = o.set.image; });
+  noNews(ops);
   applyOps(family.data, ops); /* shown at once; a refused change is put back by the source */
   var sent = source.send(ops);
   tell();

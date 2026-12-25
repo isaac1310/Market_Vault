@@ -2,8 +2,9 @@
 import { esc, uid } from "./format.mjs";
 import { currentShop, setCurrentShop, store } from "./store.mjs";
 import { cur } from "./units.mjs";
-import { catalogue, deptOfProduct, storeCounts, storeExists, storeKey, storeNames } from "./catalog.mjs";
+import { catalogue, closeTo, deptOfProduct, existing, storeCounts, storeExists, storeKey, storeNames } from "./catalog.mjs";
 import { compare } from "./compare.mjs";
+import { cleanName, closeText } from "./names.mjs";
 import { addGeneralOps, deptNames, family, firstName, knownDept, nameKey } from "./family.mjs";
 import { commit, commitShared, el, openSheet, promptText, render } from "./ui.mjs";
 
@@ -57,8 +58,15 @@ export function draftOf(name) {
 }
 export function pickProduct(then) {
   var items = [{ label: "מוצר חדש…", keep: true, run: function () {
-    promptText("מוצר חדש", "שם המוצר", "", function (v) { return catalogue().some(function (r) { return nameKey(r.name) === nameKey(v); }) ? "כבר יש מוצר בשם הזה." : null; }).then(function (name) {
+    var asked = "";
+    promptText("מוצר חדש", "שם המוצר", "", function (v) {
+      var close = existing(v) || asked === v ? [] : closeTo(v);
+      asked = v;
+      return close.length ? closeText(close) : null;
+    }).then(function (typed) {
+      var name = cleanName(typed), row = name && existing(name);
       if (!name) return;
+      if (row) { then(row.p || draftOf(row.name)); return; } /* it is there already */
       var p = { id: uid("p"), name: name, category: "", defaultUnit: compare.offers[0].unit, notes: "", migratedFrom: null, needed: false, entries: [] };
       commitShared("", function () { store.state.products.unshift(p); }, family.status === "ready" && family.online ? addGeneralOps(family.data, { name: name }, family.me) : []);
       then(p);

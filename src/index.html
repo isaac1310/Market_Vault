@@ -13,7 +13,7 @@
 <link rel="icon" href="./icon-192.png">
 <title>/*NAME*/ · קניות ומחירים</title>
 <style>/*STYLES*/</style>
-<script>try { var look = localStorage.getItem("familyLists.look"); if (look) document.documentElement.dataset.look = look; } catch (e) { /* the first look */ }</script>
+<script>try { var look = localStorage.getItem("familyLists.look"); if (look) document.documentElement.dataset.look = look === "plum" ? "burgundy" : look; } catch (e) { /* the first look */ }</script>
 </head>
 <body>
 <header id="head"></header>
@@ -32,7 +32,7 @@
   <div class="dlg__scroll dlg__pad">
     <div class="stepper"><button type="button" class="round" data-act="item-less" aria-label="פחות">−</button><output id="iQty" class="num" aria-label="כמות"></output><button type="button" class="round" data-act="item-more" aria-label="עוד">+</button><select id="iUnit" aria-label="יחידת מידה"></select></div>
     <div id="iPhoto"></div><p class="err" id="iPhotoErr" role="alert"></p>
-    <div class="field"><label for="iNote">הערה</label><input id="iNote" maxlength="120" autocomplete="off" placeholder="מותג, גודל, או כל דבר שחשוב"></div>
+    <div class="field"><label for="iNote">הערה</label><input id="iNote" maxlength="500" autocomplete="off" placeholder="מותג, גודל, קישור, או כל דבר שחשוב"><div id="iLink"></div></div>
     <div class="field"><label for="iCat">מחלקה</label><select id="iCat"></select></div>
     <div class="field"><label for="iName">שם המוצר</label><input id="iName" maxlength="60" autocomplete="off"></div>
   </div>

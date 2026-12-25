@@ -185,6 +185,10 @@ export function tapOps(item, me, now) {
 }
 /* off the list without buying it: no purchase, and easy to put back */
 export function takeOffOps(item, me, now) { return [{ col: "items", id: item.id, patch: { boughtAt: now, boughtBy: me, off: REMOVED } }]; }
+/* everything still to buy goes down to ירדו מהרשימה, as if each was taken off */
+export function clearOps(data, listId, me, now) {
+  return viewOf(data, listId, now).need.reduce(function (ops, x) { return ops.concat(takeOffOps(x, me, now)); }, []);
+}
 /* סיום קנייה: what came off the list moves to "bought before", for everyone. The ticks
    move back in time, so phones that do not know this button see it too, also
    when their clock is slow. The shop itself was written with each tick. */
@@ -407,7 +411,7 @@ export function readLists(text, fallbackName) {
   function product(x) {
     var m = /^(.*?)\s*\((\d+(?:\.\d+)?)\)\s*$/.exec(label(x).trim()), o = typeof x === "object" && x ? x : {};
     var cat = o.category && label(o.category) || cats[o.categoryId] || "";
-    return { name: (m ? m[1] : label(x)).trim().slice(0, 60), qty: m ? Number(m[2]) : Number(o.quantity) > 0 ? Number(o.quantity) : 1, unit: String(o.unit || ""), note: String(o.note || o.notes || "").slice(0, 120), category: cat,
+    return { name: (m ? m[1] : label(x)).trim().slice(0, 60), qty: m ? Number(m[2]) : Number(o.quantity) > 0 ? Number(o.quantity) : 1, unit: String(o.unit || ""), note: String(o.note || o.notes || "").slice(0, 500), category: cat,
       done: !!(o.crossedOff || o.crossedOffAt || o.crossed_off || o.checked) };
   }
   function walk(x) {

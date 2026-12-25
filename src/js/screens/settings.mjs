@@ -4,6 +4,7 @@ import { APP_NAME, APP_VERSION } from "../version.mjs";
 import { ageLabel, esc, shortDate, todayISO } from "../format.mjs";
 import { SCHEMA_VERSION, mergeInto, normalizeState, validateImport } from "../schema.mjs";
 import { KEY_BACKUP, backupOverdue, currentShop, lastExportDate, lsGet, lsSet, markExported, setCurrentShop, store } from "../store.mjs";
+import { cleanName, closeNames, sameKey, sameName } from "../names.mjs";
 import { applyPerKilo, catalogue, deptOfProduct, incompleteEntries, perKiloEntries, storeCounts, storeExists, storeKey, storeNames, view } from "../catalog.mjs";
 import { artOf, copiesOf, deptNames, family, importOps, looseKey, nameKey, members, membersOps, missingDepts, nameOf, readLists } from "../family.mjs";
 import { ask, askChoice, change, closeDialog, commit, commitShared, drawing, el, icon, openDialog, openSheet, promptText, render, say, setScreen, titleBar, toast } from "../ui.mjs";
@@ -46,10 +47,12 @@ function previewLists() {
   incoming = text.trim() ? readLists(text, "OurGroceries") : [];
   if (el("listsGeneral").checked) incoming.forEach(function (l) { l.name = ""; });
   /* one that looks like another word for a product they have is left for a person to add */
-  var have = {}, near = [];
+  var have = {}, near = [], asNew = [], names = {}, known = catalogue().map(function (r) { return r.name; }), here = {};
+  known.forEach(function (n) { here[sameKey(n)] = 1; });
+  incoming.forEach(function (l) { l.items.forEach(function (p) { var k = sameKey(p.name); p.name = names[k] = names[k] || sameName(known, p.name) || cleanName(p.name); }); });
   catalogue().forEach(function (r) { (have[looseKey(r.name)] = have[looseKey(r.name)] || []).push(r.name); });
   incoming.forEach(function (l) {
-    if (l.name) return;
+    if (l.name) { l.items.forEach(function (p) { var c = here[sameKey(p.name)] ? [] : closeNames(known, p.name); if (c.length) asNew.push(p.name + " (יש " + c[0] + ")"); }); return; }
     l.items = l.items.filter(function (p) {
       var like = have[looseKey(p.name)];
       if (!like || like.some(function (n) { return nameKey(n) === nameKey(p.name); })) return true;
@@ -59,7 +62,7 @@ function previewLists() {
   });
   var fresh = missingDepts(family.data, incoming), n = incoming.reduce(function (s, l) { return s + l.items.length; }, 0);
   el("listsPreview").innerHTML = incoming.length ? "<h3>" + n + " מוצרים</h3>" + incoming.map(function (l) { return '<div class="row"><span class="row__text">' + (esc(l.name) || "לכל המוצרים, בלי רשימה") + '</span><span class="hint num">' + l.items.length + "</span></div>"; }).join("") +
-    (fresh.length ? '<p class="hint">' + (fresh.length === 1 ? "תיווצר גם מחלקה חדשה: " : "ייווצרו גם מחלקות חדשות: ") + esc(fresh.join(", ")) + "</p>" : "") + (near.length ? '<p class="hint" id="listsNear">דומים למוצרים שכבר יש, ולכן לא יתווספו: ' + esc(near.join(", ")) + "</p>" : "") : text.trim() ? '<p class="err">לא מצאנו כאן רשימות.</p>' : "";
+    (fresh.length ? '<p class="hint">' + (fresh.length === 1 ? "תיווצר גם מחלקה חדשה: " : "ייווצרו גם מחלקות חדשות: ") + esc(fresh.join(", ")) + "</p>" : "") + (near.length ? '<p class="hint" id="listsNear">דומים למוצרים שכבר יש, ולכן לא יתווספו: ' + esc(near.join(", ")) + "</p>" : "") + (asNew.length ? '<p class="hint" id="listsClose">יתווספו כמוצרים חדשים, אף שיש שם דומה: ' + esc(asNew.join(", ")) + "</p>" : "") : text.trim() ? '<p class="err">לא מצאנו כאן רשימות.</p>' : "";
   el("listsApply").disabled = !n;
 }
 function applyListsIn() {
@@ -78,7 +81,7 @@ function textSizeHtml() {
   }).join("") + "</div></section>";
 }
 function lookHtml() {
-  return '<section class="card"><div><h2 id="lookTitle">צבעים</h2><p class="hint">בטלפון הזה בלבד. כל אחד במשפחה בוחר לעצמו.</p></div><div class="segs segs--card" role="group" aria-labelledby="lookTitle">' + LOOKS.map(function (l) {
+  return '<section class="card"><div><h2 id="lookTitle">צבעים</h2><p class="hint">בטלפון הזה בלבד. כל אחד במשפחה בוחר לעצמו.</p></div><div class="segs segs--card segs--looks" role="group" aria-labelledby="lookTitle">' + LOOKS.map(function (l) {
     return '<button type="button" id="look_' + l.id + '" data-act="look" data-n="' + l.id + '" aria-pressed="' + (lookNow() === l.id) + '"><span class="swatch" data-look="' + l.id + '" aria-hidden="true"><i></i><i></i><i></i></span>' + l.label + "</button>";
   }).join("") + "</div></section>";
 }

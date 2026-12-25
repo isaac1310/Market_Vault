@@ -2,16 +2,18 @@
    cross takes it off without buying, and either way it waits at the bottom, one
    tap from coming back; there is no shopping mode. One button ends the shop and
    clears the bottom. */
-import { esc } from "../format.mjs";
-import { LIST_UNITS, amountText, artOf, byDept, deleteListOps, deptOrder, dropOps, editOps, family, finishOps, itemId, itemsIn, knownDept, nameKey, nameOf, noteOf, notesOf, oldListOps, returnAllOps, stepQty, takeOffOps, tapOps, viewOf, REMOVED } from "../family.mjs";
-import { productNameTaken, storeKey, storeNames, view } from "../catalog.mjs";
+import { esc, linkIn } from "../format.mjs";
+import { LIST_UNITS, amountText, artOf, byDept, clearOps, deleteListOps, deptOrder, dropOps, editOps, family, finishOps, itemId, itemsIn, knownDept, nameKey, nameOf, noteOf, notesOf, oldListOps, returnAllOps, stepQty, takeOffOps, tapOps, viewOf, REMOVED } from "../family.mjs";
+import { isNews, newsOn, newsText, unvisited } from "../news.mjs";
+import { cleanName } from "../names.mjs";
+import { existing, productNameTaken, storeKey, storeNames, view } from "../catalog.mjs";
 import { currentShop, store } from "../store.mjs";
 import { money, moneyU } from "../format.mjs";
 import { rankEntries, usualPack } from "../pricing.mjs";
 import { openEntry } from "../forms.mjs";
 import { trashOps } from "../trash.mjs";
 import { NEW_DEPT, draftOf, fillDepts } from "../pickers.mjs";
-import { ask, backBar, change, closeDialog, commitShared, drawing, el, goBack, icon, openDialog, render, thumbImg, toast } from "../ui.mjs";
+import { ask, backBar, change, closeDialog, commitShared, drawing, el, goBack, icon, linkTo, openDialog, render, thumbImg, toast } from "../ui.mjs";
 import { bagArt } from "../bag.mjs";
 import { drawPhotoField, openPhotoField } from "./photos.mjs";
 import { familyGate, familyNotice, gripBtn } from "./lists.mjs";
@@ -26,12 +28,15 @@ export function goneHtml() {
 export function listHead() {
   var l = listHere();
   if (!l) return backBar("רשימה", "", "list-back");
-  var v = viewOf(family.data, view.arg, Date.now()), left = v.need.length;
+  var v = viewOf(family.data, view.arg, Date.now()), left = v.need.length, news = unvisited(newsHere(v));
   return backBar(esc(l.name), "", "list-back",
       '<button type="button" class="icon-btn" data-screen="compare" aria-label="בדיקת מחיר">' + icon("compare") + '</button><button type="button" class="icon-btn" id="listDelete" data-act="list-delete" aria-label="מחיקת הרשימה"' + (family.online ? "" : " disabled") + ">" + icon("bin") + '</button><button type="button" class="btn btn--head" data-screen="edit/' + view.arg + '">עריכה</button>') +
     (v.done ? '<div class="progress"><div class="progress__row"><b class="num">' + v.done + " מתוך " + v.total + " סומנו, " + v.pct + "%</b><span>" + (!left ? "לא נשאר כלום" : left === 1 ? "נשאר מוצר אחד" : "נשארו " + left + " מוצרים") +
-      '</span></div><div class="progress__track" role="progressbar" aria-label="התקדמות הקנייה" aria-valuenow="' + v.pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + v.pct + '%"></i></div></div>' : "");
+      '</span></div><div class="progress__track" role="progressbar" aria-label="התקדמות הקנייה" aria-valuenow="' + v.pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + v.pct + '%"></i></div></div>' : "") +
+    (news.length ? '<button type="button" class="news" id="news" data-act="news-go">' + icon("down") + "<span>" + esc(newsText(news)) + "</span></button>" : "");
 }
+/* what someone else added since this list was opened here */
+export function newsHere(v) { return newsOn(view.arg, v.groups.reduce(function (all, g) { return all.concat(g.items); }, []), v.off, family.me, family.fresh || !family.online, Date.now()); }
 export function drawList() {
   var l = listHere();
   if (!l) return goneHtml();
@@ -39,8 +44,9 @@ export function drawList() {
   store.state.products.forEach(function (p) { if (p.entries.length) prices[nameKey(p.name)] = p; });
   if (!v.need.length) html += '<div class="empty">' + bagArt("bag--mid") + "<h2>" + (v.done ? "הכול סומן" : "אין מה לקנות כרגע") + "</h2>" + (v.done ? finishBtn("btn--primary btn--full") : "") + "<p>" + (v.done ? "הסיום מפנה את הרשימה לקנייה הבאה. מה שקניתם נשמר בקניות קודמות." : "מוסיפים מוצר בכפתור למטה.") + "</p></div>";
   html += v.groups.map(function (g) {
-    return '<section class="card card--list card--dept" data-key="dept|' + esc(g.dept) + '"><div class="dept">' + drawing(artOf(g.dept)) + "<h2>" + esc(g.dept) + "</h2>" + gripBtn("dept_" + g.dept, g.dept) + "</div>" + g.items.map(function (x) { return needRow(x, [noteOf(family.data, x.id, notes), priceLine(prices[nameKey(x.name)], l)].filter(Boolean).join(" · ")); }).join("") + "</section>";
+    return '<section class="card card--list card--dept" data-key="dept|' + esc(g.dept) + '"><div class="dept">' + drawing(artOf(g.dept)) + "<h2>" + esc(g.dept) + "</h2>" + gripBtn("dept_" + g.dept, g.dept) + "</div>" + g.items.map(function (x) { var note = noteOf(family.data, x.id, notes), link = linkIn(note); return needRow(x, [link ? link.rest : note, priceLine(prices[nameKey(x.name)], l)].filter(Boolean).join(" · "), link); }).join("") + "</section>";
   }).join("");
+  if (v.need.length > 1) html += '<button type="button" class="btn btn--text btn--full" id="listClear" data-act="list-clear">ניקוי הרשימה</button>';
   /* what came off the list, whoever took it off, until someone clears it */
   if (v.off.length) html += '<section class="card card--list card--off"><div class="dept"><h2>ירדו מהרשימה</h2><small>לחיצה מחזירה לרשימה</small></div>' + v.off.map(function (x) {
     return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', החזרה לרשימה">' + offDot(x) + '<span class="item__text"><s>' + esc(x.name) + "</s></span></button>" + photoBtn(x) + editBtn(x) + backBtn(x));
@@ -82,11 +88,11 @@ function editBtn(x) { return '<button type="button" class="icon-btn edit-btn" id
 /* down to the bottom of the list without buying, and back up: the same place on both rows */
 function offBtn(x) { return '<button type="button" class="icon-btn off-btn" id="off_' + esc(x.id) + '" data-act="item-off" data-i="' + esc(x.id) + '" aria-label="הורדת ' + esc(x.name) + ' מהרשימה">' + icon("close") + "</button>"; }
 function backBtn(x) { return '<button type="button" class="icon-btn off-btn off-btn--back" id="back_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="החזרת ' + esc(x.name) + ' לרשימה">' + icon("undo") + "</button>"; }
-function needRow(x, note) {
+function needRow(x, note, link) {
   /* who added it sits on the photo when there is one, so the name keeps its room */
   var face = x.by === family.me ? "" : faceOf(x.by), photo = photoBtn(x, face);
-  return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', סימון שנקנה"><span class="dot"></span><span class="item__text">' + esc(x.name) + (photo ? "" : face) + (note ? "<small>" + esc(note) + "</small>" : "") + "</span></button>" + photo +
-    '<button type="button" class="qty" id="qty_' + esc(x.id) + '" data-act="item-edit" data-i="' + esc(x.id) + '" aria-label="כמות של ' + esc(x.name) + ", " + esc(amountText(x)) + '"><span class="num">' + esc(amountText(x)) + "</span></button>" + editBtn(x) + offBtn(x));
+  return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', סימון שנקנה"><span class="dot"></span><span class="item__text">' + esc(x.name) + (photo ? "" : face) + (isNews(x.id) ? ' <span class="tag tag--new">חדש</span>' : "") + (note ? "<small>" + esc(note) + "</small>" : "") + "</span></button>" + photo +
+    '<button type="button" class="qty" id="qty_' + esc(x.id) + '" data-act="item-edit" data-i="' + esc(x.id) + '" aria-label="כמות של ' + esc(x.name) + ", " + esc(amountText(x)) + '"><span class="num">' + esc(amountText(x)) + "</span></button>" + editBtn(x) + offBtn(x) + (link ? '<div class="item__link">' + linkTo(link) + "</div>" : ""));
 }
 export function listFoot() {
   if (!listHere()) return "";
@@ -128,19 +134,23 @@ export function openItem(x) {
   shown = Object.assign({}, x);
   el("iTitle").textContent = x.name;
   el("iRemove").textContent = x.boughtAt ? "מחיקה" : "הסרה מהרשימה";
-  el("iName").value = x.name; el("iNote").value = noteOf(family.data, x.id);
+  el("iName").value = x.name; el("iNote").value = noteOf(family.data, x.id); drawNoteLink();
   el("iUnit").innerHTML = LIST_UNITS.map(function (u) { return "<option>" + u + "</option>"; }).join(""); el("iUnit").value = x.unit;
   fillDepts("iCat", x.cat);
   drawQty();
   openPhotoField(x.id);
   openDialog(el("itemDlg"), saveItem); /* closing keeps what was changed: there is nothing to confirm */
 }
+function drawNoteLink() { el("iLink").innerHTML = linkTo(linkIn(el("iNote").value)); }
 function drawQty() { el("iQty").textContent = Math.round(shown.qty * 100) / 100; }
 function saveItem() {
-  var x = shown && itemById(shown.id), name = el("iName").value.trim().replace(/\s+/g, " ") || (x && x.name);
+  var x = shown && itemById(shown.id), name = cleanName(el("iName").value) || (x && x.name);
   if (!x) return;
+  var row = nameKey(name) !== nameKey(x.name) && existing(name), old = row && nameKey(row.name) !== nameKey(x.name) && existing(x.name);
+  if (old) name = row.name; /* the product they already have, as it is written there */
   var next = { name: name, qty: shown.qty, unit: el("iUnit").value, note: el("iNote").value.trim(), cat: el("iCat").value === NEW_DEPT ? x.cat : el("iCat").value }, id = itemId(x.list, name);
   if (id !== x.id && family.data.items[id]) { next.name = x.name; toast(name + " כבר ברשימה, ולכן השם לא שונה."); change("", editOps(family.data, x, next)); return; }
+  if (old && old.p && row.p) { next.name = x.name; toast("כבר יש " + name + " עם מחירים משלו, ולכן השם לא שונה."); change("", editOps(family.data, x, next)); return; }
   /* its saved prices follow a new name */
   var p = id !== x.id && !productNameTaken(name) && store.state.products.filter(function (y) { return nameKey(y.name) === nameKey(x.name); })[0];
   if (p) commitShared("", function () { p.name = name; }, editOps(family.data, x, next)); else change("", editOps(family.data, x, next));
@@ -154,6 +164,10 @@ export var listActions = {
     if (change("הקנייה הסתיימה: " + (n === 1 ? "מוצר אחד" : n + " מוצרים"), ops)) window.scrollTo(0, 0);
   },
   "list-back": function () { goBack("stores"); },
+  "list-clear": function () {
+    var ops = clearOps(family.data, view.arg, family.me, Date.now());
+    if (ops.length) change(ops.length === 1 ? "מוצר אחד ירד מהרשימה" : ops.length + " מוצרים ירדו מהרשימה", ops);
+  },
   "list-delete": function () { deleteList(function () { goBack("stores"); }); },
   "item-tap": function (d) {
     var x = itemById(d.i);
@@ -167,5 +181,6 @@ export var listActions = {
   "past-all": function () { allPast = view.arg; render(); }
 };
 export function wireList() {
+  el("iNote").addEventListener("input", drawNoteLink);
   el("itemForm").addEventListener("submit", function (ev) { ev.preventDefault(); closeDialog(el("itemDlg")); saveItem(); });
 }

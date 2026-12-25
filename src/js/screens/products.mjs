@@ -2,18 +2,19 @@
    price where this phone has one. Tap for the prices, or to add the first. The
    plus puts it on a shared list. */
 import { basisOf, cur, unitPriceIn } from "../units.mjs";
-import { ageLabel, esc, money, moneyU, packLabel, shortDate } from "../format.mjs";
+import { ageLabel, esc, linkIn, money, moneyU, packLabel, shortDate } from "../format.mjs";
 import { lsGet, lsSet, store } from "../store.mjs";
-import { catalogue, deptOfProduct, findProduct, storeKey, storeNames, view } from "../catalog.mjs";
+import { catalogue, closeTo, deptOfProduct, findProduct, storeKey, storeNames, view } from "../catalog.mjs";
 import { priceVerdict, rankEntries, trendOf } from "../pricing.mjs";
 import { storeStats } from "../basket.mjs";
 import { OTHER_DEPT } from "../departments.mjs";
 import { addGeneralOps, addOps, allLists, artOf, deptOf, copiesOf, deptNames, family, itemId, nameKey, noteOf, deleteProductOps, removeOps, takeOffOps } from "../family.mjs";
-import { ask, brandBar, change, commit, commitShared, drawing, el, icon, openSheet, render, setScreen, thumbImg } from "../ui.mjs";
+import { ask, brandBar, change, commit, commitShared, drawing, el, icon, linkTo, openSheet, render, setScreen, thumbImg } from "../ui.mjs";
 import { openEntry, openPaste, openProduct } from "../forms.mjs";
 import { pricesJoined } from "../prices.mjs";
 import { trashOps } from "../trash.mjs";
 import { draftOf, priceDraft } from "../pickers.mjs";
+import { cleanName, sameKey } from "../names.mjs";
 import { pricesNotice, segments } from "./lists.mjs";
 
 export function productsHead() { return '<div class="bar bar--title">' + brandBar() + "</div>" + segments("products"); }
@@ -74,13 +75,16 @@ export function redrawProducts() {
 /* The same first line as in a list's search. Here the new product goes on no
    list, and stays in view for a price or for the plus. */
 function newName(rows) {
-  var name = view.filter.q.trim().replace(/\s+/g, " ").slice(0, 60);
-  return name && !rows.some(function (r) { return nameKey(r.name) === nameKey(name); }) && !storeNames().some(function (s) { return nameKey(s) === nameKey(name); }) ? name : "";
+  var name = cleanName(view.filter.q.slice(0, 60));
+  return name && !rows.some(function (r) { return sameKey(r.name) === sameKey(name); }) && !storeNames().some(function (s) { return nameKey(s) === nameKey(name); }) ? name : "";
 }
 function newProductHtml(rows) {
   var name = newName(rows);
-  return !name ? "" : '<button type="button" class="btn btn--new" id="newProduct" data-act="product-new">' + icon("plus") + "<span>מוצר חדש: <b>" + esc(name) + "</b><small>" + esc(deptOf(family.data, name)) + "</small></span></button>";
+  return !name ? "" : closeTo(name).filter(function (n) { return n.toLowerCase().indexOf(view.filter.q.trim().toLowerCase()) < 0; }).map(function (n) {
+    return '<button type="button" class="btn btn--text btn--full" data-act="product-like" data-n="' + esc(n) + '">כבר יש: <b>' + esc(n) + "</b></button>";
+  }).join("") + '<button type="button" class="btn btn--new" id="newProduct" data-act="product-new">' + icon("plus") + "<span>מוצר חדש: <b>" + esc(name) + "</b><small>" + esc(deptOf(family.data, name)) + "</small></span></button>";
 }
+function showOnly(name) { view.filter = { q: name, dept: "", store: "" }; el("q").value = name; redrawProducts(); }
 function addNew() {
   var name = newName(catalogue()), dept = deptOf(family.data, name);
   if (!name) return;
@@ -91,14 +95,14 @@ function addNew() {
 }
 function listHtml(rows) { return newProductHtml(rows) + rowsHtml(rows); }
 function rowsHtml(rows) {
-  var f = view.filter, words = f.q.trim().toLowerCase().split(/\s+/);
+  var f = view.filter, words = f.q.trim().toLowerCase().split(/\s+/), asTyped = sameKey(f.q);
   if (!rows.length) return '<div class="empty"><h2>עוד אין מוצרים</h2><p>מוסיפים מוצר ראשון, או שומרים אחד ממסך ההשוואה.</p></div>';
   var list = rows.filter(function (r) {
     var entries = r.p ? r.p.entries : [];
     if (f.dept && r.dept !== f.dept) return false;
     if (f.store && !entries.some(function (e) { return storeKey(e.storeName) === f.store; })) return false;
     var text = [r.name, r.dept, r.note].concat(entries.map(function (e) { return e.storeName + " " + e.note; })).join(" ").toLowerCase();
-    return words.every(function (w) { return text.indexOf(w) > -1; });
+    return words.every(function (w) { return text.indexOf(w) > -1; }) || sameKey(r.name) === asTyped;
   });
   if (!list.length) return '<div class="empty"><h2>לא נמצאו מוצרים</h2><button type="button" class="btn" data-act="filters-clear">ניקוי החיפוש והסינון</button></div>';
   var to = targetList(), many = allLists(family.data).length > 1;
@@ -108,7 +112,7 @@ function rowsHtml(rows) {
   }).join("");
 }
 function productHtml(row, to) {
-  var p = row.p, r = p && rankEntries(p), top = r && r.rows[0], sub = row.note, end = "", price = "", names = listsWith(row.name).map(function (l) { return l.name; }), on = names.length > 0, key = esc(p ? p.id : row.item.id);
+  var p = row.p, r = p && rankEntries(p), top = r && r.rows[0], link = linkIn(row.note), sub = link ? [link.rest, link.site].filter(Boolean).join(" · ") : row.note, end = "", price = "", names = listsWith(row.name).map(function (l) { return l.name; }), on = names.length > 0, key = esc(p ? p.id : row.item.id);
   if (!top) price = '<button type="button" class="product__price" id="price_' + key + '" data-act="product-price" data-n="' + esc(row.name) + '" aria-label="הוספת מחיר ל' + esc(row.name) + '">הוספת מחיר</button>';
   else if (top.up != null) {
     sub = (top.isBest ? "הכי זול ב" : "") + top.entry.storeName + " · " + ageLabel(top.snap.date);
@@ -133,7 +137,7 @@ export function openProductSheet(p) {
       run: function () { openEntrySheet(p, row.entry); } };
   });
   var copy = copiesOf(family.data, p.name)[0], notes = [p.notes, copy ? noteOf(family.data, copy.id) : ""].filter(function (n, i, all) { return n && all.indexOf(n) === i; });
-  if (notes.length) items.unshift({ html: notes.map(function (n) { return '<p class="hint">' + esc(n) + "</p>"; }).join("") });
+  if (notes.length) items.unshift({ html: notes.map(function (n) { var link = linkIn(n), rest = link ? link.rest : n; return (rest ? '<p class="hint">' + esc(rest) + "</p>" : "") + linkTo(link); }).join("") });
   if (family.status === "ready" && allLists(family.data).length) {
     items.push({ html: "<h3>באילו רשימות?</h3>" });
     allLists(family.data).forEach(function (l) {
@@ -197,6 +201,7 @@ function shopsHtml() {
 
 export var productActions = {
   "product-new": addNew,
+  "product-like": function (d) { showOnly(d.n); },
   add: function () {
     openSheet("הוספת מוצר", [
       { label: "מילוי ידני", run: function () { openProduct(null); } },
@@ -229,6 +234,8 @@ export function wireProducts() {
   document.addEventListener("keydown", function (ev) {
     if (ev.target.id !== "q" || ev.key !== "Enter") return;
     ev.preventDefault();
-    if (newName(catalogue())) addNew(); else ev.target.blur(); /* done: the keyboard goes, the results stay */
+    var name = newName(catalogue()), close = name ? closeTo(name) : [];
+    if (close.length) openSheet("אולי זה מוצר שכבר יש?", close.map(function (n) { return { label: n, sub: "כבר קיים", best: true, run: function () { showOnly(n); } }; }).concat({ label: "מוצר חדש: " + name, run: addNew }));
+    else if (name) addNew(); else ev.target.blur(); /* done: the keyboard goes, the results stay */
   });
 }

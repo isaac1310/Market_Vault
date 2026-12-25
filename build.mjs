@@ -52,6 +52,9 @@ function bundle(entry) {
 }
 const script = bundle("src/js/main.mjs");
 new Function(script);
+/* The check above reads the first name of a line only, and "var a = 1, b = 2" can
+   take over another module's b without a word. Read as `let`, it is a syntax error. */
+new Function(script.replace(/^var /gm, "let "));
 const styles = ["fonts", "app"].map((n) => readFileSync(`src/styles/${n}.css`, "utf8")).join("\n");
 /* An icon's address carries a hash of the picture. Chrome 144+ does not look at a
    home screen icon again while its address is the same, so 8.2.1 went live with

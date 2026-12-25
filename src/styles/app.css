@@ -1,9 +1,8 @@
-/* Two looks, picked in the settings: "sand" (denim, sand and clay) and "plum"
-   (plum, blush and teal). Each has two main colours and one that stands out,
-   named --clay in both: for adding, progress and what is ticked. A good price is
-   the main colour and an expensive one stands out; in the plum look, where the
-   third colour is teal, it is the other way round. Dark mode changes the
-   colours and nothing else. */
+/* Three looks, picked in the settings: "sand" (denim, sand and clay), "burgundy"
+   (burgundy, cream and caramel) and "navy" (deep blue, blush and red). Each has
+   two main colours and one that stands out, named --clay in all of them: for
+   adding, progress and what is ticked. A good price is the main colour and an
+   expensive one stands out. Dark mode changes the colours and nothing else. */
 :root, [data-look="sand"] {
   --bg: #f6f0e6; --card: #ffffff; --field: #ffffff; --ink: #2a2a2c; --muted: #625a4e;
   --line: #efe8dc; --field-line: #8a8172; --accent: #3d5a7a; --on-accent: #ffffff;
@@ -15,15 +14,21 @@
   --shadow-add: 0 6px 16px rgba(176, 87, 59, .28);
   --radius: 22px; --bar: 62px;
 }
-[data-look="plum"] {
-  --bg: #f8f0f3; --ink: #2b2629; --muted: #65535f;
-  --line: #f1e5eb; --field-line: #8c7a85; --accent: #56364f; --on-accent: #ffffff;
-  --accent-soft: #f3e3eb; --band: #f3e3eb; --head: #ecdbe3; --head-ink: #56364f; --head-muted: #5f4a58; --track: #d6bfcb;
-  --clay: #2b7876; --on-clay: #ffffff; --clay-soft: #d9ecea; --clay-ink: #1f6462; --tile: #f6e8ee;
-  --sale: #1f6462; --sale-soft: #d9ecea; --danger: #56364f;
-  --good: #2b7876; --on-good: #ffffff; --high: #56364f; --on-high: #ffffff; --usual: #f3e3eb;
-  --shadow: 0 1px 2px rgba(74, 40, 66, .07), 0 6px 18px rgba(74, 40, 66, .07);
-  --shadow-add: 0 6px 16px rgba(43, 120, 118, .28);
+[data-look="burgundy"] {
+  --bg: #f9f2e5; --card: #ffffff; --field: #ffffff; --ink: #2e2728; --muted: #644f51;
+  --line: #f8f1e1; --field-line: #9d8382; --accent: #6b2d3a; --on-accent: #ffffff; --accent-soft: #f6ebd6;
+  --band: #f5e9d1; --head: #f0dfbd; --head-ink: #6b2d3a; --head-muted: #643d40; --track: #d5bba3;
+  --clay: #a35a1f; --on-clay: #ffffff; --clay-soft: #f1e6dd; --clay-ink: #8f4f1b; --tile: #f6ecd9;
+  --sale: #8f4f1b; --sale-soft: #f1e6dd; --danger: #8f4f1b; --good: #6b2d3a; --on-good: #ffffff;
+  --high: #a35a1f; --on-high: #ffffff; --usual: #f6ebd6; --shadow: 0 1px 2px rgba(107, 45, 58, .07), 0 6px 18px rgba(107, 45, 58, .08); --shadow-add: 0 6px 16px rgba(163, 90, 31, .28);
+}
+[data-look="navy"] {
+  --bg: #f9efed; --card: #ffffff; --field: #ffffff; --ink: #27292d; --muted: #55535b;
+  --line: #f8edea; --field-line: #888a91; --accent: #2f3f63; --on-accent: #ffffff; --accent-soft: #f6e6e2;
+  --band: #f5e2df; --head: #f0d6d1; --head-ink: #2f3f63; --head-muted: #434757; --track: #c9b8bb;
+  --clay: #b24a3c; --on-clay: #ffffff; --clay-soft: #f3e4e2; --clay-ink: #9d4135; --tile: #f6e7e4;
+  --sale: #9d4135; --sale-soft: #f3e4e2; --danger: #9d4135; --good: #2f3f63; --on-good: #ffffff;
+  --high: #b24a3c; --on-high: #ffffff; --usual: #f6e6e2; --shadow: 0 1px 2px rgba(47, 63, 99, .07), 0 6px 18px rgba(47, 63, 99, .08); --shadow-add: 0 6px 16px rgba(178, 74, 60, .28);
 }
 /* the text size from the settings; the price check is laid out to fit one screen, so it keeps its own */
 :root { --text: 1; }
@@ -39,14 +44,21 @@
     --good: #a9c4e0; --on-good: #16263a; --high: #dc9172; --on-high: #2b0f05; --usual: #3a352c;
     --shadow: 0 0 0 1px #332e27; --shadow-add: none;
   }
-  [data-look="plum"] {
-    --bg: #1d181b; --card: #2a2327; --field: #1d181b; --ink: #f3e8ee; --muted: #c0adb8;
-    --line: #3a3036; --field-line: #8b7783; --accent: #e3c0d5; --on-accent: #351d2f;
-    --accent-soft: #3d3038; --band: #392d35; --head: #30252c; --head-ink: #ecd0e0; --head-muted: #c7b3bf; --track: #4d3e47;
-    --clay: #7cc6c1; --on-clay: #06302e; --clay-soft: #1f4442; --clay-ink: #9adbd6; --tile: #3b2f37;
-    --sale: #9adbd6; --sale-soft: #1f4442; --danger: #e3c0d5;
-    --good: #7cc6c1; --on-good: #06302e; --high: #e3c0d5; --on-high: #351d2f; --usual: #3d3038;
-    --shadow: 0 0 0 1px #362b32; --shadow-add: none;
+  [data-look="burgundy"] {
+    --bg: #221a1a; --card: #322626; --field: #221a1a; --ink: #f3e8da; --muted: #c5afad;
+    --line: #453535; --field-line: #8f7073; --accent: #ecb9c0; --on-accent: #3b1920; --accent-soft: #4a393a;
+    --band: #453535; --head: #3b2d2e; --head-ink: #f0c7cd; --head-muted: #cdb1b0; --track: #5b4648;
+    --clay: #e3a56c; --on-clay: #291708; --clay-soft: #553f34; --clay-ink: #e9b789; --tile: #463637;
+    --sale: #e9b789; --sale-soft: #553f34; --danger: #e9b789; --good: #ecb9c0; --on-good: #3b1920;
+    --high: #e3a56c; --on-high: #291708; --usual: #4a393a; --shadow: 0 0 0 1px #3f3031; --shadow-add: none;
+  }
+  [data-look="navy"] {
+    --bg: #1b1c1f; --card: #28292e; --field: #1b1c1f; --ink: #f3e5e0; --muted: #b8b3b7;
+    --line: #373941; --field-line: #71798c; --accent: #b9c8ea; --on-accent: #1a2336; --accent-soft: #3b3e46;
+    --band: #373941; --head: #2f3137; --head-ink: #c7d3ee; --head-muted: #b8b7c1; --track: #484c57;
+    --clay: #ef9d8d; --on-clay: #2d130f; --clay-soft: #504041; --clay-ink: #f2b1a4; --tile: #383a43;
+    --sale: #f2b1a4; --sale-soft: #504041; --danger: #f2b1a4; --good: #b9c8ea; --on-good: #1a2336;
+    --high: #ef9d8d; --on-high: #2d130f; --usual: #3b3e46; --shadow: 0 0 0 1px #32343b; --shadow-add: none;
   }
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -319,6 +331,12 @@ button.item__main { cursor: pointer; }
 .off-btn svg { width: 20px; height: 20px; }
 .icon-btn.off-btn--back { color: var(--accent); }
 .edit-btn svg { width: 20px; height: 20px; }
+.item__slide:has(> .item__link) { flex-wrap: wrap; }
+.item__slide:has(> .item__link) > .item__main { flex: 1 1 0; width: 0; }
+.link-out { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-height: 44px; padding: 0 2px; color: var(--accent); font-size: calc(15px * var(--text)); font-weight: 500; text-decoration: none; }
+.link-out svg { flex: none; width: 18px; height: 18px; }
+.link-out bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
+.item__link { flex: 0 0 100%; min-width: 0; margin-top: -8px; padding-inline: 47px 12px; display: flex; }
 @media (max-width: 400px) { .item__slide .item__main { padding-inline-start: 12px; gap: 9px; } .item__slide .qty { min-width: 50px; } .item__slide .qty span { min-width: 48px; padding: 0 6px; } .item__slide:has(.photo-btn):has(.qty) .edit-btn { display: none; } } /* the amount opens the same sheet */
 .item__text { flex: 1; min-width: 0; font-size: calc(17px * var(--text)); font-weight: 400; line-height: 1.3; overflow-wrap: anywhere; }
 .item__text small { display: block; color: var(--muted); font-size: calc(14px * var(--text)); font-weight: 400; }
@@ -500,8 +518,14 @@ dialog::backdrop { background: rgba(8, 14, 11, .5); }
 /* the keyboard leaves little room: the search and what it found get all of it */
 @media (max-height: 480px) and (max-width: 899px) { body:has(#addQ:focus) .tabbar, body:has(#addQ:focus) #foot { display: none; } }
 /* the colours to pick from in the settings */
-.swatch { display: inline-flex; vertical-align: middle; margin-inline-end: 8px; }
+.news { display: flex; align-items: center; gap: 8px; width: calc(100% - 28px); min-height: 44px; margin: 0 14px 12px; padding: 4px 14px; border: 0; border-radius: 22px; background: var(--clay-soft); color: var(--clay-ink); font: inherit; font-size: calc(15px * var(--text)); font-weight: 500; text-align: start; cursor: pointer; }
+.news span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.news svg { flex: none; width: 18px; height: 18px; }
+.tag--new { background: var(--clay-soft); color: var(--clay-ink); white-space: nowrap; }
+.item.is-called .item__slide { background: var(--clay-soft); }
+.segs--looks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: var(--radius); }
+.segs--looks button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 5px; padding: 10px 4px; border-radius: 18px; white-space: normal; line-height: 1.2; }
+.swatch { display: inline-flex; }
 .swatch i { width: 18px; height: 18px; border-radius: 9px; border: 2px solid var(--card); background: var(--accent); }
 .swatch i + i { background: var(--head); margin-inline-start: -7px; }
 .swatch i + i + i { background: var(--clay); }
-[data-text="larger"] .swatch { display: flex; justify-content: center; margin: 0 0 2px; }

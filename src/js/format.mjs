@@ -2,6 +2,18 @@
 import { UNITS, isMeasured } from "./units.mjs";
 
 export function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+/* The first web address in a note, as { url, site, rest: the note without it }.
+   Notes are written by the whole family and come from files too, so only http
+   and https ever become a link, and the site it leads to is what is shown.
+   Without http or www only common endings count: S.Pellegrino is not a site. */
+export function linkIn(note) {
+  var m = /(^|[\s(\[,;:"'])((?:https?:\/\/|www\.)[^\s<>"']+|(?:[a-z0-9-]+\.)+(?:il|com|net|org|shop|store|info|eu|uk|de)(?![\w@-]|\.\w)(?:\/[^\s<>"']*)?)/i.exec(note || "");
+  if (!m) return null;
+  var text = m[2].replace(/[.,;:!?)\]]+$/, ""), at = m.index + m[1].length, u;
+  try { u = new URL(/^https?:\/\//i.test(text) ? text : "https://" + text); } catch (e) { return null; }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password || u.hostname.indexOf(".") < 0) return null;
+  return { url: u.href, site: u.hostname.replace(/^www\./, ""), rest: (note.slice(0, at) + note.slice(at + m[2].length)).replace(/[(\[](?=\s|$)/g, "").replace(/\s+/g, " ").replace(/^[\s,;:]+|[\s,;:]+$/g, "") };
+}
 export function money(n) { return "₪" + Number(n).toFixed(2); }
 /* unit prices under a shekel get a third digit, when it says something */
 export function moneyU(n) { return "₪" + (n < 1 ? Number(n).toFixed(3).replace(/0$/, "") : Number(n).toFixed(2)); }

@@ -6,6 +6,7 @@ import { family } from "./family.mjs";
 import { KEY_SIGNED, startFamily } from "./sync.mjs";
 import { reconcilePrices, startPrices } from "./prices.mjs";
 import { redrawShared, registerScreen, setScreen, wireDialogs } from "./ui.mjs";
+import { closeNews } from "./news.mjs";
 import { gestureBusy, wireGestures } from "./gestures.mjs";
 import { pickForField, pickShop } from "./pickers.mjs";
 import { wireForms } from "./forms.mjs";
@@ -42,6 +43,7 @@ var KEY_LAST = "familyLists.lastScreen";
 function show(address) {
   if (address !== view.address) newSearch();
   setScreen(address);
+  if (view.screen === "stores") closeNews(); /* the next visit is a new opening */
   if (view.screen === "list") rememberList(view.arg);
   if (/^(stores|list)$/.test(view.screen)) lsSet(KEY_LAST, view.address);
 }

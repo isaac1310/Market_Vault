@@ -4,7 +4,7 @@
 import { BASES, UNITS, basisOf } from "../units.mjs";
 import { ageLabel, esc, moneyU, todayISO, trimNum, uid } from "../format.mjs";
 import { currentShop, store } from "../store.mjs";
-import { applyPerKilo, deptOfProduct, deptsBySize, findProduct, perKiloEntries, storeKey } from "../catalog.mjs";
+import { applyPerKilo, deptOfProduct, deptsBySize, findProduct, homeOf, perKiloEntries, storeKey } from "../catalog.mjs";
 import { allLists, family, itemId, tapOps } from "../family.mjs";
 import { adoptBasis, checkPrice, usualPack } from "../pricing.mjs";
 import { OFFER_NAMES, basisForDim, blankOffer, calcVerdict, clearCompare, compare, matchingEntry, offerLabel, readOffer, saveCompare, setOfferUnit, startOffer, untouched } from "../compare.mjs";
@@ -190,7 +190,7 @@ function savePrice() {
   /* ready for the next item before the redraw */
   clearCompare(); moreOpen = {}; active = "c0price";
   commit("נשמר: " + p.name + " ב" + shop, function () {
-    if (!findProduct(p.id)) store.state.products.unshift(p);
+    p = homeOf(p);
     var same = matchingEntry(p, shop, snap, o.brand);
     if (same) same.history.push(snap);
     else p.entries.push({ id: uid("e"), storeName: shop, note: o.brand, migratedFrom: null, history: [snap] });

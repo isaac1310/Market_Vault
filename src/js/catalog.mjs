@@ -3,6 +3,7 @@ import { basisOf, cur, entryStatus, isMeasured } from "./units.mjs";
 import { store } from "./store.mjs";
 import { EXTRA_DEPTS, OTHER_DEPT } from "./departments.mjs";
 import { allLists, copiesOf, generalItems, deptNames, deptOf, family, itemsIn, knownDept, nameKey, noteOf, notesOf } from "./family.mjs";
+import { closeNames, sameKey, sameName } from "./names.mjs";
 
 /* what the user is looking at — never saved */
 export var view = { screen: "stores", arg: "", address: "", filter: { q: "", dept: "", store: "" } };
@@ -47,6 +48,19 @@ export function catalogue() {
   return out.sort(function (a, b) { return a.name.localeCompare(b.name, "he"); });
 }
 
+/* the product a typed name means, and the ones it may have meant */
+export function existing(name) {
+  var rows = catalogue(), n = sameName(rows.map(function (r) { return r.name; }), name);
+  return n ? rows.filter(function (r) { return r.name === n; })[0] : null;
+}
+export function closeTo(name) { return closeNames(catalogue().map(function (r) { return r.name; }), name).slice(0, 2); }
+/* where a price for `p` belongs: a draft joins the products here, unless one by
+   that name came in meanwhile */
+export function homeOf(p) {
+  var here = findProduct(p.id) || store.state.products.filter(function (x) { return nameKey(x.name) === nameKey(p.name); })[0];
+  if (!here) store.state.products.unshift(here = p);
+  return here;
+}
 /* One product per name, app-wide. Two rows called "חזה עוף" are not just
    confusing: mergeInto keys on the name, so an import would silently fold them
    into one and lose prices. exceptId lets a product keep its own name on edit. */
@@ -61,10 +75,10 @@ export function filterHidesProduct(product) {
 }
 
 export function productNameTaken(name, exceptId) {
-  var k = String(name || "").trim().toLowerCase();
+  var k = sameKey(name);
   if (!k) return false;
   return store.state.products.some(function (p) {
-    return p.id !== exceptId && String(p.name).trim().toLowerCase() === k;
+    return p.id !== exceptId && sameKey(p.name) === k;
   });
 }
 export function storeNames() {

@@ -2,17 +2,18 @@
 import { UNITS, cur, isMeasured } from "./units.mjs";
 import { esc, num, shortDate, todayISO, uid } from "./format.mjs";
 import { currentShop, store } from "./store.mjs";
-import { deptOfProduct, filterHidesProduct, findProduct, incompleteEntries, productNameTaken, view } from "./catalog.mjs";
+import { closeTo, deptOfProduct, existing, filterHidesProduct, homeOf, incompleteEntries, productNameTaken, view } from "./catalog.mjs";
 import { addGeneralOps, copiesOf, deptNames, editOps, family, firstName, itemId, nameKey, noteOf } from "./family.mjs";
-import { NEW_DEPT, fillDepts } from "./pickers.mjs";
+import { NEW_DEPT, draftOf, fillDepts } from "./pickers.mjs";
+import { cleanName, closeText } from "./names.mjs";
 import { adoptBasis } from "./pricing.mjs";
 import { parseProductPaste, pastePrompt } from "./paste.mjs";
-import { closeDialog, commit, commitShared, el, openDialog, render, say } from "./ui.mjs";
+import { closeDialog, commit, commitShared, el, openDialog, render, say, toast } from "./ui.mjs";
 
 /* ---------- product ---------- */
 var editing = null, suggested = ""; /* the department before anyone chose another */
 export function openProduct(p) {
-  editing = p || null;
+  editing = p || null; warned = "";
   el("productDlgTitle").textContent = p ? "עריכת מוצר" : "מוצר חדש";
   el("pName").value = p ? p.name : "";
   suggested = p ? deptOfProduct(p) : view.filter.dept || deptOfProduct({ name: "" });
@@ -28,6 +29,8 @@ function followName() {
   if (editing || el("pCat").value !== suggested || !this.value.trim()) return;
   suggested = deptOfProduct({ name: this.value.trim(), category: "" }); fillDepts("pCat", suggested);
 }
+/* said once: a second press on the same name makes the new product */
+var warned = "";
 /* the same new name or department in the family's lists that know the product */
 function listOps(was, name, dept) {
   return copiesOf(family.data, was).reduce(function (ops, x) {
@@ -38,8 +41,11 @@ function listOps(was, name, dept) {
 }
 function submitProduct(ev) {
   ev.preventDefault();
-  var name = el("pName").value.trim();
-  var problem = !name ? "צריך למלא שם מוצר." : productNameTaken(name, editing && editing.id) ? "כבר יש מוצר בשם הזה." : "";
+  var name = cleanName(el("pName").value), row = existing(name), close = editing ? [] : closeTo(name);
+  /* it is there already: on to its price, with nothing made twice */
+  if (!editing && row) { closeDialog(el("productDlg")); openEntry("add", row.p || draftOf(row.name)); toast(row.name + " כבר קיים. אפשר להוסיף לו מחיר."); return; }
+  var problem = !name ? "צריך למלא שם מוצר." : editing && (productNameTaken(name, editing.id) || row && nameKey(row.name) !== nameKey(editing.name)) ? "כבר יש מוצר בשם הזה." : "";
+  if (!problem && close.length && warned !== name) { warned = name; problem = closeText(close); }
   var p = editing, dept = el("pCat").value === NEW_DEPT ? suggested : el("pCat").value, chosen = dept !== suggested, was = p ? p.name : name;
   var ops = chosen || nameKey(was) !== nameKey(name) ? listOps(was, name, chosen ? dept : deptOfProduct(p || { name: name })) : [];
   if (!p && family.status === "ready" && family.online) ops = ops.concat(addGeneralOps(family.data, { name: name, cat: dept }, family.me)); /* the others get it too */
@@ -109,7 +115,7 @@ function submitEntry(ev) {
   closeDialog(el("entryDlg"));
   commit(queue ? "" : "המחיר נשמר", function () {
     var e = ctx.entry;
-    if (!findProduct(ctx.product.id)) store.state.products.unshift(ctx.product);
+    ctx.product = homeOf(ctx.product);
     if (ctx.mode === "add") ctx.product.entries.push({ id: uid("e"), storeName: r.shop, note: r.note, migratedFrom: null, history: [r.snap] });
     else {
       e.storeName = r.shop; e.note = r.note;
@@ -145,7 +151,7 @@ function copyPrompt() {
   function legacy() { el("pastePrompt").select(); try { report(document.execCommand("copy")); } catch (e) { report(false); } }
   if (navigator.clipboard) navigator.clipboard.writeText(el("pastePrompt").value).then(function () { report(true); }, legacy); else legacy();
 }
-function known(name) { var key = name.toLowerCase(); return store.state.products.filter(function (x) { return x.name.trim().toLowerCase() === key; })[0]; }
+function known(name) { var row = existing(name); return row && (row.p || draftOf(row.name)); }
 function previewPaste() {
   var text = el("pasteIn").value, r = parseProductPaste(text), d = r.data;
   el("pasteErr").textContent = r.error && text.trim() ? r.error : "";

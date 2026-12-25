@@ -1,8 +1,10 @@
 /* Logic suite. The build runs it and refuses to ship on a failure; in the
    browser it is __selftest(). Pure logic: it never touches saved products. */
+import { closeNews, isNews, newsOn, newsText, noNews, unvisited, visitNews } from "./news.mjs";
+import { cleanName, closeNames, sameName } from "./names.mjs";
 import { APP_VERSION } from "./version.mjs";
 import { BASES, basisOf, cur, entryStatus, unitPriceIn } from "./units.mjs";
-import { ageLabel, shortDate, todayISO } from "./format.mjs";
+import { linkIn, ageLabel, shortDate, todayISO } from "./format.mjs";
 import { SCHEMA_VERSION, mergeInto, migrateV1, normalizeState, validateImport } from "./schema.mjs";
 import { KEY_EXPORTED, backupOverdue, currentShop, lastExportDate, lsSet, save, store } from "./store.mjs";
 import { applyPerKilo, catalogue, deptOfProduct, deptsBySize, filterHidesProduct, perKiloEntries, productNameTaken, storeCounts, storeKey, storeNames, view } from "./catalog.mjs";
@@ -10,7 +12,7 @@ import { adoptBasis, checkPrice, median, priceVerdict, rankEntries, trendOf, usu
 import { basketFor, basketRanking, bestSplit, storeStats } from "./basket.mjs";
 import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit, startOffer } from "./compare.mjs";
 import { parseProductPaste, pastePrompt } from "./paste.mjs";
-import { REMOVED, oldListOps, listNameOf, allShops, worksOffline, CART_MS, takeOffOps, addGeneralOps, generalItems, copiesOf, dropOps, deleteProductOps, looseKey, family, finishOps, firstName, returnAllOps, noteOf, removeOps, deptNames, deptsToAdd, knownDept, missingDepts, photosIn, removePhotoOps, setPhotoOps, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, toAdd, tapOps, viewOf } from "./family.mjs";
+import { REMOVED, oldListOps, listNameOf, allShops, worksOffline, CART_MS, takeOffOps, addGeneralOps, generalItems, copiesOf, dropOps, deleteProductOps, looseKey, family, clearOps, finishOps, firstName, returnAllOps, noteOf, removeOps, deptNames, deptsToAdd, knownDept, missingDepts, photosIn, removePhotoOps, setPhotoOps, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, toAdd, tapOps, viewOf } from "./family.mjs";
 import { expiredOps, restoreOps, restorePrices, trashOps } from "./trash.mjs";
 import { offersDemo } from "./config.mjs";
 import { SEED_V1 } from "./seed.mjs";
@@ -721,6 +723,48 @@ export function selfTests() {
     var was = JSON.stringify(d), ops = returnAllOps(d, "a", "me", NOW), back = invertOps(d, ops); applyOps(d, ops);
     var v = viewOf(d, "a", NOW), ok = v.need.length === 3 && !v.off.length && !v.past.length && ops.filter(function (o) { return o.col === "purchases" && o.del; }).length === 2 && !d.items[id("חלב")].times;
     applyOps(d, back); return ok && JSON.stringify(d) === was && back.filter(function (o) { return o.col === "purchases" && o.set; }).length === 2;
+  });
+  t("ניקוי הרשימה — הכול יורד בלי להיחשב כקנייה, מה שסומן נשאר סומן, והביטול מחזיר", function () {
+    var d = familyOf(["חלב", "לחם", "גזר"]), id = function (n) { return itemId("a", n); };
+    applyOps(d, tapOps(rowOf(d, id("חלב")), "me", NOW));
+    var ops = clearOps(d, "a", "me", NOW), back = invertOps(d, ops); applyOps(d, ops);
+    var v = viewOf(d, "a", NOW), ok = !v.need.length && v.off.length === 3 && ops.length === 2 && ops.every(function (o) { return o.col === "items"; }) && d.items[id("חלב")].times === 1 && !d.items[id("לחם")].times && worksOffline(ops);
+    applyOps(d, back); v = viewOf(d, "a", NOW);
+    if (!ok || v.need.length !== 2 || v.off.length !== 1 || d.items[id("לחם")].boughtAt || d.items[id("לחם")].off) return false;
+    applyOps(d, ops); applyOps(d, finishOps(d, "a", NOW));
+    return viewOf(d, "a", NOW).past.map(function (x) { return x.name; }).join() === "חלב" && !clearOps(d, "a", "me", NOW).length;
+  });
+  t("קישור בהערה — רק כתובות אתר, בלי שמות מותג ובלי כתובות שמריצות קוד", function () {
+    var a = linkIn("הכחול, https://www.ikea.com/il/he/p/billy-123/?a=1&b=2. שתי יח׳"), b = linkIn("ksp.co.il/web/item/5"), c = linkIn("(www.zap.co.il)");
+    return a.url === "https://www.ikea.com/il/he/p/billy-123/?a=1&b=2" && a.site === "ikea.com" && a.rest === "הכחול, שתי יח׳" && b.url === "https://ksp.co.il/web/item/5" && b.rest === "" && c.site === "zap.co.il" && c.rest === "" &&
+      ["", null, "S.Pellegrino", "Dr.Oetker", "1.5kg", "5.5 אחוז", "javascript:alert(1)//a.b", "data:text/html,x", "dana@example.com", "https://ikea.com@evil.example/", "http://localhost/x", "ikea.community"].every(function (n) { return linkIn(n) === null; });
+  });
+  t("כפילות — אותו שם בכתיב אחר הוא אותו מוצר", function () {
+    var have = ["חזה עוף", "קוטג׳", "אורז בסמטי", "Coca Cola", "ופל 1.5 ק״ג"];
+    return sameName(have, " חזה   עוף ") === "חזה עוף" && sameName(have, "חזה\u00a0עוף\u200f.") === "חזה עוף" && sameName(have, "קוטג'") === "קוטג׳" && sameName(have, "אורז-בסמטי") === "אורז בסמטי" && sameName(have, "COCA cola") === "Coca Cola" &&
+      sameName(have, "ופל 1.5 ק''ג") === "ופל 1.5 ק״ג" && !sameName(have, "ופל 15 ק״ג") && !sameName(have, "עוף") && !sameName(have, "") && cleanName(" \u200f . ") === "";
+  });
+  t("כפילות — שם קרוב מוצע ולא נבחר לבד", function () {
+    var have = ["לימון", "מלפפון", "חלב 3%", "פלפל אדום", "עגבניות", "שום", "חלה"];
+    return closeNames(have, "לימונים").join() === "לימון" && closeNames(have, "מלפפונים").join() === "מלפפון" && closeNames(have, "מלפפונ").join() === "מלפפון" && closeNames(have, "אדום פלפל").join() === "פלפל אדום" && closeNames(have, "עגבניה").join() === "עגבניות" &&
+      ["חלב 1%", "חלב", "שומשום", "פלפל", "עגבניות שרי", "לימון", "ח", ""].every(function (n) { return !closeNames(have, n).length; });
+  });
+  t("כפילות — הוספה מקובץ גיבוי לא יוצרת מוצר שני, ולא מאבדת מחיר", function () {
+    var base = { products: [priced1("חזה עוף", "רמי לוי", 30)], categories: [], stores: [] }, more = priced1("חזה  עוף", "ויקטורי", 28), again = priced1("חזה  עוף", "רמי לוי", 30);
+    mergeInto(base, { products: [more], categories: [], stores: [] }); mergeInto(base, { products: [again], categories: [], stores: [] });
+    return base.products.length === 1 && base.products[0].entries.map(function (e) { return e.storeName; }).join() === "רמי לוי,ויקטורי";
+  });
+  t("חדש ברשימה — רק מה שאחרים הוסיפו אחרי הפתיחה", function () {
+    var row = function (n, by) { return { id: n, name: n, by: by }; }, a = row("a", "dana"), b = row("b", "dana"), c = row("c", "me"), d = row("d", "dana");
+    function on(need, off, sure) { return newsOn("L", need, off || [], "me", sure !== false, 1).map(function (x) { return x.name; }).join(); }
+    closeNews();
+    var early = on([a], [], false) + on([a, b], [], true), none = on([a, b, c]), one = on([a, b, c, d]);
+    var line = newsText(unvisited([d])); visitNews("d");
+    var visited = unvisited([d]).length, marked = isNews("d");
+    noNews([{ col: "items", id: "d" }]); var ticked = on([a, b, c], [d]), back = on([a, b, c, d]);
+    on([a, b]); var again = on([a, b, d]);
+    closeNews(); var reopened = on([a, b, d]); closeNews();
+    return early === "" && none === "" && one === "d" && line === "נוסף מוצר חדש: d" && !visited && marked && ticked === "" && back === "" && again === "d" && reopened === "";
   });
   /* two phones and the family between them */
   function phones() {

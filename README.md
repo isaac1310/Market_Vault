@@ -77,6 +77,16 @@ History, the family's lists and data tidying live on the other tabs.
 - Lists with nothing to buy stand last. The screen stays on while a list is open.
 - One tap takes a product down to "ירדו מהרשימה": on the product when it was
   bought, on its cross when it was not. One tap there brings it back.
+- "ניקוי הרשימה" under the products takes all of them off at once, the same way as
+  the cross: nothing is deleted or counted as bought.
+- What someone else adds while a list is open is marked "חדש", and a line on top
+  goes to it. The mark goes when the product is bought or the list is opened again.
+  Each phone works it out by itself; nothing of it is saved (`news.mjs`).
+- A web address in a note becomes a link of its own under the product, which opens
+  the site and marks nothing (`linkIn` in `format.mjs`; only http and https).
+- A product is never made twice. The same name, whatever its spaces, quote marks,
+  hyphens or letter case, is the product already there. A close one (לימונים, when
+  there is לימון) is shown, and the person decides (`names.mjs`).
 - Swipe a product either way to remove it, tap its pencil (or its quantity) to edit
   it or change its department, which then changes in every list that has it. Dragging moves whole departments (and whole lists), never
   single products: hold the handle for a moment, and they fold to their names. A
@@ -158,6 +168,7 @@ since v8; the logic and its checks are kept for a later version.
 | `src/js/catalog, pricing, basket, compare, paste` | The logic. No DOM access |
 | `src/js/family, departments, backup` | The lists: data, changes, undo, search, import, departments, and their part of the backup file. No DOM, no network |
 | `src/js/sync, config, demo` | Where the lists come from: Firebase, or test data on the device |
+| `src/js/names` | Is a typed name a product the family already has, or close to one |
 | `src/js/trash` | What was deleted lately, and putting it back. No DOM, no network |
 | `src/js/prices` | The shared prices: comparing this phone with the family |
 | `src/js/phone, loader, photo` | Text size, colours and keeping the screen on; the moving cart; shrinking photos |

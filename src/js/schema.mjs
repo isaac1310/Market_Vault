@@ -1,6 +1,7 @@
 /* Data format: migrations, validation of anything read back in, and merging. */
 import { UNITS, BASES, cur } from "./units.mjs";
 import { uid, todayISO } from "./format.mjs";
+import { sameKey } from "./names.mjs";
 
 export var SCHEMA_VERSION = 6;
 
@@ -151,13 +152,13 @@ export function mergeInto(base, incoming) {
     if (s && base.stores.indexOf(s) === -1) base.stores.push(s);
   });
   base.stores.sort();
-  base.products.forEach(function (p) { byName[p.name] = p; });
+  base.products.forEach(function (p) { var k = sameKey(p.name); if (!byName[k]) byName[k] = p; });
   incoming.products.forEach(function (ip) {
-    var target = byName[ip.name];
-    if (!target) { base.products.push(ip); byName[ip.name] = ip; return; }
+    var k = sameKey(ip.name), target = base.products.filter(function (p) { return p.name === ip.name; })[0] || byName[k];
+    if (!target) { base.products.push(ip); byName[k] = ip; return; }
     var seen = {};
     target.entries.forEach(function (e) { seen[entryKey(target.name, e)] = 1; });
-    ip.entries.forEach(function (e) { if (!seen[entryKey(ip.name, e)]) target.entries.push(e); });
+    ip.entries.forEach(function (e) { if (!seen[entryKey(target.name, e)]) target.entries.push(e); });
     if (!target.notes && ip.notes) target.notes = ip.notes;
   });
   return base;

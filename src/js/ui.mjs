@@ -31,12 +31,15 @@ var ICONS = {
   image: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M3.5 17l5-4.5 3.5 3 4-4 4.5 4.5"/>',
   history: '<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4M12 8v4.5l3 2"/>',
   undo: '<path d="M14 6l5 4.5-5 4.5M19 10.5H9.5a4.5 4.5 0 0 0 0 9H12"/>',
+  open: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'
 };
 /* a drawing given as one path: departments and kinds of list */
 /* a picture of the product itself, for the list; only what this app makes is shown */
 export function thumbImg(thumb) { return /^data:image\/(webp|jpeg);base64,[\w+/=]+$/.test(thumb || "") ? '<img class="thumb" alt="" src="' + thumb + '">' : ""; }
 export function drawing(path) { return '<span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="' + path + '"/></svg></span>'; }
+/* a web address found in a note (linkIn), by the site it opens */
+export function linkTo(link) { return link ? '<a class="link-out" draggable="false" target="_blank" rel="noopener noreferrer" href="' + esc(link.url) + '" aria-label="פתיחת ' + esc(link.site) + '">' + icon("open") + '<bdi dir="ltr">' + esc(link.site) + "</bdi></a>" : ""; }
 export function icon(name) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + "</svg>"; }
 
 /* ---------- screens ---------- */
