@@ -10,7 +10,8 @@ import { adoptBasis, checkPrice, median, priceVerdict, rankEntries, trendOf, usu
 import { basketFor, basketRanking, bestSplit, storeStats } from "./basket.mjs";
 import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit, startOffer } from "./compare.mjs";
 import { parseProductPaste, pastePrompt } from "./paste.mjs";
-import { CART_MS, takeOffOps, addGeneralOps, generalItems, copiesOf, dropOps, deleteProductOps, looseKey, family, finishOps, firstName, returnAllOps, noteOf, removeOps, deptNames, deptsToAdd, knownDept, missingDepts, photosIn, removePhotoOps, setPhotoOps, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, toAdd, tapOps, viewOf } from "./family.mjs";
+import { REMOVED, oldListOps, listNameOf, allShops, worksOffline, CART_MS, takeOffOps, addGeneralOps, generalItems, copiesOf, dropOps, deleteProductOps, looseKey, family, finishOps, firstName, returnAllOps, noteOf, removeOps, deptNames, deptsToAdd, knownDept, missingDepts, photosIn, removePhotoOps, setPhotoOps, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, toAdd, tapOps, viewOf } from "./family.mjs";
+import { expiredOps, restoreOps, restorePrices, trashOps } from "./trash.mjs";
 import { offersDemo } from "./config.mjs";
 import { SEED_V1 } from "./seed.mjs";
 import { agreedPrices, settlePrices, sharedPrices, untouchedSeed } from "./prices.mjs";
@@ -628,6 +629,44 @@ export function selfTests() {
   t("רשימה — חיפוש: מתחיל ב... קודם, בלי כפילויות עם המחירון", function () {
     var d = familyOf(["חלב"]), r = suggest(d, [product("חלב", [], { category: "חלב" }), product("אורז חלבי", [])], "a", "חל", 8).map(function (x) { return x.name; });
     return r[0] === "חלב" && r.filter(function (n) { return n === "חלב"; }).length === 1 && r.indexOf("אורז חלבי") > 0;
+  });
+  t("סיום קנייה — מה שהוסר בלי קנייה חוזר לכל המוצרים, ולא נראה כאילו נקנה", function () {
+    var d = familyOf(["חלב", "לחם", "גזר"]), id = function (n) { return itemId("a", n); };
+    d.items[id("גזר")].times = 2; d.items[id("לחם")].note = "פרוס"; d.items[id("לחם")].photo = "ph"; d.items[id("לחם")].thumb = "t";
+    ["לחם", "גזר"].forEach(function (n) { applyOps(d, takeOffOps(rowOf(d, id(n)), "me", NOW)); }); applyOps(d, tapOps(rowOf(d, id("חלב")), "me", NOW));
+    var before = toAdd(d, [], "a").used.map(function (x) { return x.name; }).sort().join(), was = JSON.stringify(d), ops = finishOps(d, "a", NOW), back = invertOps(d, ops); applyOps(d, ops);
+    var past = viewOf(d, "a", NOW).past.map(function (x) { return x.name; }).sort().join(), kept = d.items[itemId("", "לחם")], ok = before === "גזר,חלב" && past === "גזר,חלב" && !d.items[id("לחם")] && kept.note === "פרוס" && kept.photo === "ph";
+    applyOps(d, back); return ok && JSON.stringify(Object.keys(d.items).sort()) === JSON.stringify(Object.keys(JSON.parse(was).items).sort()) && d.items[id("לחם")].off === REMOVED;
+  });
+  t("הסרה מרשימה — הערה ותמונה שהיו רק כאן עוברות לעותק שנשאר", function () {
+    var d = familyOf(["חלב"]), a = itemId("a", "חלב"), b = itemId("b", "חלב"); applyOps(d, addOps(d, "b", { name: "חלב" }, "me"));
+    Object.assign(d.items[a], { note: "3%", photo: "ph", thumb: "t" });
+    applyOps(d, dropOps(d, rowOf(d, a))); return !d.items[a] && d.items[b].note === "3%" && d.items[b].photo === "ph";
+  });
+  t("נמחקו לאחרונה — מוצר ורשימה חוזרים כמו שהיו, ומה שנוצר בינתיים נשאר", function () {
+    var d = familyOf(["חלב", "לחם"]), p = product("חלב", [entryOf("רמי לוי", [{ price: 5 }])]), was = JSON.stringify(d.items), del = deleteProductOps(d, "חלב"), bin = trashOps(d, "product", "חלב", del, [p], "me", NOW);
+    applyOps(d, del); var t1 = Object.assign({ id: bin[0].id }, bin[0].set), ops = restoreOps(d, t1), here = [];
+    applyOps(d, ops); restorePrices(here, t1); restorePrices(here, t1);
+    var same = JSON.stringify(d.items[itemId("a", "חלב")]) === JSON.stringify(JSON.parse(was)[itemId("a", "חלב")]) && here.length === 1 && here[0].entries.length === 1;
+    var gone = deleteListOps(d, "a"), t2 = Object.assign({ id: "x" }, trashOps(d, "list", "סופר", gone, [], "me", NOW)[0].set), name = d.lists.a.name;
+    applyOps(d, oldListOps(d, "a", NOW)); applyOps(d, gone); var called = listNameOf(d, "a") === name && listNameOf(d, "zz") === "רשימה שנמחקה";
+    applyOps(d, restoreOps(d, t2)); d.lists.a.name = "אחר";
+    return same && called && restoreOps(d, t2).length === 1 && !trashOps(d, "price", "x", [], [product("x", [])], "me", NOW).length;
+  });
+  t("נמחקו לאחרונה — אחרי חודש נמחק באמת, עם התמונה, אלא אם מישהו עוד מחזיק בה", function () {
+    function bin(id, days, photo) { return { id: id, at: NOW - days * 86400000, docs: [{ col: "items", id: "a~x", set: { photo: photo } }] }; }
+    return expiredOps([bin("t1", 31, "p1"), bin("t2", 31, "p2"), bin("t3", 31, "p3"), bin("t4", 5, "p3"), bin("t5", 29, "p5")], ["p2"], NOW).map(function (o) { return o.id; }).join() === "t1,t2,t3,p1";
+  });
+  t("קניות קודמות — כל הרשימות יחד, גם אחת שנמחקה", function () {
+    var d = familyOf(["חלב"]), day = 86400000;
+    function buy(list, name, at) { return { list: list, name: name, cat: "אחר", qty: 1, unit: "יח׳", by: "me", at: at }; }
+    var r = allShops(d, [buy("a", "חלב", NOW - day), buy("gone", "לחם", NOW), buy("gone", "גזר", NOW), buy("a", "ביצים", NOW - 3 * day)]);
+    return r.length === 3 && r[0].list === "gone" && r[0].items.length === 2 && r[1].list === "a";
+  });
+  t("בלי קליטה — סימון, הוספה וסיום ממתינים; מחיקות ושינויי שם לא", function () {
+    var d = familyOf(["חלב", "לחם"]), x = rowOf(d, itemId("a", "חלב")); applyOps(d, addGeneralOps(d, { name: "חלב עמיד" }, "me")); applyOps(d, takeOffOps(rowOf(d, itemId("a", "לחם")), "me", NOW));
+    return worksOffline(tapOps(x, "me", NOW)) && worksOffline(addOps(d, "a", { name: "גזר" }, "me")) && worksOffline(finishOps(d, "a", NOW)) && worksOffline(takeOffOps(x, "me", NOW)) &&
+      !worksOffline(deleteListOps(d, "a")) && !worksOffline(deleteProductOps(d, "חלב עמיד")) && !worksOffline(newListOps(d, "z", "x", []));
   });
   t("הוספה — קודם מה שהרשימה כבר קנתה, אחר כך כל המוצרים לפי מחלקות", function () {
     var d = familyOf(["חלב", "לחם", "גזר"]), a = function (n) { return d.items[itemId("a", n)]; };

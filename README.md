@@ -84,7 +84,21 @@ History, the family's lists and data tidying live on the other tabs.
 - Undo writes the opposite of its own change only, so it never overwrites what
   someone else did in the meantime. An item's id is made from its name, so two
   phones adding the same product at once add it once.
-- No connection: the list can be read, and changes are refused with a message.
+- No connection: the lists open from the phone's own copy, also after the app was
+  closed. Ticking, adding, editing and finishing a shop go on and are sent when
+  the connection is back (`worksOffline` in `family.mjs`). Deleting for good,
+  lists and departments wait for a connection, and say so.
+- A product with saved prices shows the cheapest shop under its name, or this
+  shop's price in a shop's own list. After a tick, "מחיר" opens the price form.
+- A product that was only taken off, never bought, does not count as bought when
+  a shop is finished.
+- Past shops can be opened for all the lists together, deleted ones included.
+
+### Recently deleted — נמחקו לאחרונה
+
+In הגדרות. Products, lists, prices and shops the family deleted can be put back
+for 30 days. Each deletion leaves one document beside the photos (`trash.mjs`),
+read only when someone opens the screen, so no rule had to change.
 
 ### All products — כל המוצרים
 
@@ -111,19 +125,24 @@ is decided by `firestore.rules`, which is pasted by hand into the console with
 Authentication → Settings → Authorized domains.
 
 Everything sits under one document, `families/home` (`emails`, `names`, `depts`,
-the departments the family added, `gone`, the built-in ones it took out, and
-`was`, the first name of each renamed one), in
+the departments the family added, `gone`, the built-in ones it took out,
+`was`, the first name of each renamed one, and `oldLists`, the names of deleted
+lists, for their past shops), in
 `lists`, `items`, `purchases` and `photos`. `purchases` is written on every tick, one a day
 for each product, and read only when someone opens קניות קודמות (three months
 back), so it costs nothing day to day.
 
-`assets/firebase.js` is the vendored SDK (firebase 13.5.1). To rebuild it, bundle
+Firestore keeps its own copy on the phone (IndexedDB), with the changes not sent
+yet. Signing out, or being taken out of the family, deletes that copy.
+
+`assets/firebase-sync.js` is the vendored SDK (firebase 13.5.1). Give it a new name
+whenever its exports change: an old service worker serves the old file by name. To rebuild it, bundle
 this with `esbuild --bundle --minify --format=esm --target=chrome100`:
 
 ```js
 export { initializeApp } from "firebase/app";
 export { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, connectAuthEmulator } from "firebase/auth";
-export { initializeFirestore, memoryLocalCache, collection, doc, getDoc, getDocs, query, where, setDoc, onSnapshot, writeBatch, deleteField, connectFirestoreEmulator } from "firebase/firestore";
+export { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, terminate, clearIndexedDbPersistence, collection, doc, getDoc, getDocFromCache, getDocsFromServer, query, where, setDoc, onSnapshot, writeBatch, connectFirestoreEmulator } from "firebase/firestore";
 ```
 
 The basket comparison across shops (`basketRanking`, `bestSplit`) has no screen
@@ -139,6 +158,7 @@ since v8; the logic and its checks are kept for a later version.
 | `src/js/catalog, pricing, basket, compare, paste` | The logic. No DOM access |
 | `src/js/family, departments, backup` | The lists: data, changes, undo, search, import, departments, and their part of the backup file. No DOM, no network |
 | `src/js/sync, config, demo` | Where the lists come from: Firebase, or test data on the device |
+| `src/js/trash` | What was deleted lately, and putting it back. No DOM, no network |
 | `src/js/prices` | The shared prices: comparing this phone with the family |
 | `src/js/phone, loader, photo` | Text size, colours and keeping the screen on; the moving cart; shrinking photos |
 | `src/js/ui, gestures, pickers, forms, bag, screens/` | Drawing, dialogs, swipe and drag, and the screens |

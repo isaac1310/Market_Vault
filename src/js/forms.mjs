@@ -60,17 +60,19 @@ function submitProduct(ev) {
 
 /* ---------- price ---------- */
 var ctx = null, queue = null;
-export function openEntry(mode, product, entry) {
+/* `start`: the shop and the pack to begin with, for a price typed right after a tick */
+export function openEntry(mode, product, entry, start) {
   ctx = { mode: mode, product: product, entry: entry || null };
   var s = entry ? cur(entry) : null, fresh = mode === "update";
   el("entryDlgTitle").textContent = queue ? "השלמה " + (queue.idx + 1) + " מתוך " + queue.items.length
     : mode === "add" ? "מחיר חדש" : fresh ? "עדכון מחיר" : "עריכת מחיר";
   el("eContext").textContent = product.name + (queue && entry && entry.note ? " · " + entry.note : "") + (fresh ? " · המחיר הקודם ₪" + s.price.toFixed(2) + ", " + shortDate(s.date) : "");
-  el("eStore").value = entry ? entry.storeName : currentShop();
+  el("eStore").value = entry ? entry.storeName : start ? start.shop : currentShop();
   el("eSize").value = s && s.size != null ? s.size : "";
   el("eQty").value = s && s.qty != null ? s.qty : "";
   el("eUnit").value = s && s.unit ? s.unit : product.defaultUnit;
   el("ePrice").value = s && !fresh ? s.price : "";
+  if (start && start.pack) { el("eSize").value = start.pack.size; el("eQty").value = start.pack.qty; el("eUnit").value = start.pack.unit; }
   el("eSale").checked = !!(s && !fresh && s.isSale);
   el("eRegular").value = s && !fresh && s.regularPrice != null ? s.regularPrice : "";
   el("eRegWrap").hidden = !el("eSale").checked;
@@ -78,7 +80,7 @@ export function openEntry(mode, product, entry) {
   el("eNote").value = entry ? entry.note : "";
   el("eErr").textContent = "";
   el("eSkip").hidden = !queue;
-  el("ePerKilo").hidden = !!(s && isMeasured(s));
+  el("ePerKilo").hidden = !!(s && isMeasured(s)) || !!(start && start.pack);
   openDialog(el("entryDlg"), function () { queue = null; });
   el(queue ? "eSize" : fresh || el("eStore").value ? "ePrice" : "eStore").focus();
 }

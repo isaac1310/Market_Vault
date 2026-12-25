@@ -18,7 +18,8 @@ export var family = {
   status: "signedout",  /* signedout | loading | ready | denied | failed */
   me: "", online: true,
   fresh: false,         /* the products came from the server, not from an empty memory */
-  slow: false,          /* a change has been waiting to reach the others for a while */
+  waiting: false,       /* this phone holds changes that have not reached the others yet */
+  slow: false,          /* and has held them for a while */
   data: emptyFamily()
 };
 export function emptyFamily() { return { family: { home: { emails: [], names: {} } }, lists: {}, items: {} }; }
@@ -95,7 +96,12 @@ export function addGeneralOps(data, product, me) {
 /* off one list for good; the last copy moves to the general list */
 export function dropOps(data, item) {
   var last = copiesOf(data, item.name).length < 2, kept = Object.assign({}, data.items[item.id], { list: "", boughtAt: 1, boughtBy: "", off: 0 });
-  return removeOps(item).concat(last ? [{ col: "items", id: itemId("", item.name), set: kept }] : []);
+  if (last) return removeOps(item).concat({ col: "items", id: itemId("", item.name), set: kept });
+  /* what only this copy had moves to another one */
+  var other = copiesOf(data, item.name).filter(function (x) { return x.id !== item.id; }), more = {}, note = noteOf(data, item.id);
+  if (item.photo && !other.some(function (x) { return x.photo; })) { more.photo = item.photo; more.thumb = item.thumb; }
+  if (note && !other.some(function (x) { return x.note === note; })) more.note = note;
+  return removeOps(item).concat(Object.keys(more).length ? { col: "items", id: other[0].id, patch: more } : []);
 }
 /* out of the family altogether, on every list */
 export function deleteProductOps(data, name) { return copiesOf(data, name).reduce(function (ops, x) { return ops.concat(removeOps(x)); }, []); }
@@ -160,7 +166,7 @@ export function addManyOps(data, listId, products, me, now) {
 }
 /* purchases of one list as shops: newest day first, in department order inside */
 export function shopsOf(data, purchases, listId) {
-  var days = {}, order = deptOrder(data, data.lists[listId]);
+  var days = {}, order = deptOrder(data, data.lists[listId] || {});
   function place(p) { return order.indexOf(knownDept(data, p.cat)); }
   purchases.forEach(function (p) { if (p.list === listId) { var d = dayOf(p.at); (days[d] = days[d] || { day: d, at: p.at, items: [] }).items.push(p); } });
   return Object.keys(days).sort().reverse().map(function (d) {
@@ -183,8 +189,13 @@ export function takeOffOps(item, me, now) { return [{ col: "items", id: item.id,
    move back in time, so phones that do not know this button see it too, also
    when their clock is slow. The shop itself was written with each tick. */
 export function finishOps(data, listId, now) {
-  return viewOf(data, listId, now).off.map(function (x) { return { col: "items", id: x.id, patch: { off: 0, boughtAt: Math.min(x.boughtAt, now) - 2 * CART_MS } }; });
+  return viewOf(data, listId, now).off.reduce(function (ops, x) {
+    return ops.concat(neverBought(x) ? dropOps(data, x) : { col: "items", id: x.id, patch: { off: 0, boughtAt: Math.min(x.boughtAt, now) - 2 * CART_MS } });
+  }, []);
 }
+/* taken off without buying, and this list never bought it before: it goes back to
+   being one of all the products, and does not pass for something that was bought */
+export function neverBought(x) { return x.off === REMOVED && !x.times; }
 export function returnAllOps(data, listId, me, now) {
   return viewOf(data, listId, now).off.reduce(function (ops, x) { return ops.concat(tapOps(x, me, now)); }, []);
 }
@@ -249,6 +260,25 @@ export function newListOps(data, id, name, stores) {
 }
 /* its products stay in the general list, and undo has them all in their places */
 export function deleteListOps(data, listId) { return [{ col: "lists", id: listId, del: true }]; }
+/* its name stays for as long as its shops can be looked back at */
+export var DAYS_BACK = 90;
+export function oldListOps(data, listId, now) {
+  var was = data.family.home.oldLists || {}, next = {};
+  Object.keys(was).forEach(function (id) { if (now - was[id].at < (DAYS_BACK + 10) * 86400000) next[id] = was[id]; });
+  next[listId] = { name: data.lists[listId].name, at: now };
+  return [homeOp({ oldLists: next })];
+}
+export function listNameOf(data, id) { var old = (data.family.home.oldLists || {})[id]; return data.lists[id] ? data.lists[id].name : old ? old.name : "רשימה שנמחקה"; }
+/* the shops of all the lists together, also of the ones that are gone */
+export function allShops(data, purchases) {
+  var ids = purchases.map(function (p) { return p.list; }).filter(function (id, i, all) { return id && all.indexOf(id) === i; });
+  return ids.reduce(function (all, id) { return all.concat(shopsOf(data, purchases, id).map(function (s) { return Object.assign(s, { list: id }); })); }, [])
+    .sort(function (a, b) { return b.day - a.day || b.at - a.at; });
+}
+/* With no reception, the everyday changes to a list wait on the phone and go out
+   later. What would write over the rest of the family (departments, lists,
+   photos, a product's name or its deletion) waits for a connection. */
+export function worksOffline(ops) { return ops.every(function (o) { return (o.col === "items" || o.col === "purchases") && !(o.del && o.id.charAt(0) === "~"); }); }
 function homeOp(patch) { return { col: "family", id: "home", patch: patch }; }
 function withHome(data, patch) { return { family: { home: Object.assign({}, data.family.home, patch) } }; }
 function without(names, name) { return names.filter(function (d) { return d !== name; }); }
@@ -343,7 +373,7 @@ var FEW = 30;
 export function toAdd(data, products, listId) {
   var known = knownTo(data, products, listId), rows = known.own.length < FEW ? known.all : known.own, byKey = {};
   rows.forEach(function (x) { byKey[nameKey(x.name)] = x; });
-  var used = itemsIn(data, listId).filter(function (x) { return x.boughtAt; }).sort(function (a, b) { return (b.times || 0) - (a.times || 0) || b.boughtAt - a.boughtAt; }).map(function (x) { return byKey[nameKey(x.name)]; });
+  var used = itemsIn(data, listId).filter(function (x) { return x.boughtAt && !neverBought(x); }).sort(function (a, b) { return (b.times || 0) - (a.times || 0) || b.boughtAt - a.boughtAt; }).map(function (x) { return byKey[nameKey(x.name)]; });
   return { used: used, groups: byDept(deptOrder(data, data.lists[listId]), rows.slice().sort(function (a, b) { return a.name.localeCompare(b.name, "he"); }), function (x) { return x.cat; }) };
 }
 /* rows under their departments, in the given order, the empty ones left out */

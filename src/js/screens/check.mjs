@@ -4,10 +4,11 @@
 import { BASES, UNITS, basisOf } from "../units.mjs";
 import { ageLabel, esc, moneyU, todayISO, trimNum, uid } from "../format.mjs";
 import { currentShop, store } from "../store.mjs";
-import { applyPerKilo, deptOfProduct, deptsBySize, findProduct, perKiloEntries } from "../catalog.mjs";
+import { applyPerKilo, deptOfProduct, deptsBySize, findProduct, perKiloEntries, storeKey } from "../catalog.mjs";
+import { allLists, family, itemId, tapOps } from "../family.mjs";
 import { adoptBasis, checkPrice, usualPack } from "../pricing.mjs";
 import { OFFER_NAMES, basisForDim, blankOffer, calcVerdict, clearCompare, compare, matchingEntry, offerLabel, readOffer, saveCompare, setOfferUnit, startOffer, untouched } from "../compare.mjs";
-import { commit, el, icon, openSheet, render, shopChip, titleBar } from "../ui.mjs";
+import { change, commit, el, icon, openSheet, render, shopChip, titleBar } from "../ui.mjs";
 import { draftOf, likelyProducts, pickProduct, pickShop, unpriced } from "../pickers.mjs";
 import { openProductSheet } from "./products.mjs";
 
@@ -194,7 +195,17 @@ function savePrice() {
     if (same) same.history.push(snap);
     else p.entries.push({ id: uid("e"), storeName: shop, note: o.brand, migratedFrom: null, history: [snap] });
     adoptBasis(p, snap);
-  });
+  }, tickAfter(p.name, shop));
+}
+/* standing at the shelf with the price saved, it is usually also in the basket */
+function tickAfter(name, shop) {
+  if (family.status !== "ready") return null;
+  var on = allLists(family.data).filter(function (l) { var x = family.data.items[itemId(l.id, name)]; return x && !x.boughtAt; });
+  var l = on.filter(function (y) { return y.stores.concat(y.name).some(function (s) { return storeKey(s) === storeKey(shop); }); })[0] || on[0];
+  return l ? { label: "סימון ב" + l.name, run: function () {
+    var id = itemId(l.id, name), x = family.data.items[id];
+    if (x && !x.boughtAt) change("סומן ב" + l.name + ": " + name, tapOps(Object.assign({ id: id }, x), family.me, Date.now()));
+  } } : null;
 }
 export var checkActions = {
   "check-product": function () { pickProduct(setProduct); },

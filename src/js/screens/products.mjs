@@ -12,6 +12,7 @@ import { addGeneralOps, addOps, allLists, artOf, deptOf, copiesOf, deptNames, fa
 import { ask, brandBar, change, commit, commitShared, drawing, el, icon, openSheet, render, setScreen, thumbImg } from "../ui.mjs";
 import { openEntry, openPaste, openProduct } from "../forms.mjs";
 import { pricesJoined } from "../prices.mjs";
+import { trashOps } from "../trash.mjs";
 import { draftOf, priceDraft } from "../pickers.mjs";
 import { pricesNotice, segments } from "./lists.mjs";
 
@@ -147,16 +148,22 @@ export function openProductSheet(p) {
   );
   if (copy && p.entries.length) items.push(    { label: "מחיקת המחירים שלו", keep: true, danger: true, run: function () {
       ask("למחוק את כל המחירים של " + p.name + (pricesJoined() ? " אצל כל המשפחה" : "") + "? המוצר יישאר.", "מחיקה", true).then(function (yes) {
-        if (yes) commit("נמחקו המחירים של " + p.name, function () { forget(p); });
+        if (yes) commitShared("נמחקו המחירים של " + p.name, function () { forget(p); }, pricesTrash("price", p.name, [p]));
       });
     } });
   items.push({ label: "מחיקת המוצר", keep: true, danger: true, run: function () {
     ask("למחוק את " + p.name + (copy ? " מכל הרשימות, אצל כל המשפחה" : "") + (p.entries.length ? ", יחד עם המחירים שלו?" : "?"), "מחיקה", true).then(function (yes) {
-      if (yes) commitShared("נמחק: " + p.name, function () { forget(p); }, deleteProductOps(family.data, p.name));
+      if (yes) commitShared("נמחק: " + p.name, function () { forget(p); }, productGoneOps(p));
     });
   } });
   openSheet(p.name, items);
 }
+function productGoneOps(p) {
+  var ops = deleteProductOps(family.data, p.name);
+  return ops.concat(family.status === "ready" && family.online ? trashOps(family.data, "product", p.name, ops, [p], family.me, Date.now()) : []);
+}
+/* kept for a month where the family can bring them back; without the family, or a connection, there is only undo */
+export function pricesTrash(kind, name, products) { return family.status === "ready" && family.online ? trashOps(family.data, kind, name, [], products, family.me, Date.now()) : []; }
 function forget(p) { store.state.products = store.state.products.filter(function (x) { return x.id !== p.id; }); }
 function openEntrySheet(p, e) {
   var basis = basisOf(p), v = priceVerdict(e, basis);
@@ -172,7 +179,7 @@ function openEntrySheet(p, e) {
     { label: "תיקון הפרטים", sub: cur(e).qty == null ? "כולל השלמת גודל אריזה" : "", run: function () { openEntry("edit", p, e); } },
     { label: "מחיקת המחיר", danger: true, run: function () {
       ask("למחוק את המחיר של " + p.name + " ב" + e.storeName + (pricesJoined() ? " אצל כל המשפחה" : "") + "?", "מחיקה", true).then(function (yes) {
-        if (yes) commit("המחיר נמחק", function () { p.entries = p.entries.filter(function (x) { return x.id !== e.id; }); });
+        if (yes) commitShared("המחיר נמחק", function () { p.entries = p.entries.filter(function (x) { return x.id !== e.id; }); }, pricesTrash("price", p.name, [Object.assign({}, p, { entries: [e] })]));
       });
     } },
     { html: "<h3>היסטוריה</h3>" + history }

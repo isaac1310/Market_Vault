@@ -71,8 +71,8 @@ mkdirSync(join(OUT, "fonts"), { recursive: true });
 /* ---- 1. hosted build ---- */
 writeFileSync(join(OUT, "index.html"), app);
 
-/* firebase.js is the vendored SDK the lists load when someone signs in: see README */
-copyFileSync(join(ASSETS, "firebase.js"), join(OUT, "firebase.js"));
+/* firebase-sync.js is the vendored SDK the lists load when someone signs in: see README */
+copyFileSync(join(ASSETS, "firebase-sync.js"), join(OUT, "firebase-sync.js"));
 for (const f in icons) copyFileSync(join(ASSETS, f), join(OUT, icons[f]));
 const fonts = readdirSync(join(ASSETS, "fonts")).filter((f) => f.endsWith(".woff2"));
 
@@ -105,7 +105,7 @@ writeFileSync(join(OUT, "manifest.webmanifest"), JSON.stringify({
 
 /* the precache list is derived from the files actually present, so fonts can
    be added or removed without anyone remembering to edit the worker */
-const precache = ["./", "./index.html", "./manifest.webmanifest", "./firebase.js"]
+const precache = ["./", "./index.html", "./manifest.webmanifest", "./firebase-sync.js"]
   .concat(Object.values(icons).map((f) => "./" + f), fonts.map((f) => "./fonts/" + f));
 
 /* every icon the page and the manifest name must exist, under its hashed name */
@@ -143,17 +143,21 @@ self.addEventListener("fetch", function (ev) {
   /* the page is network-first so a redeploy lands on next load; assets are cache-first */
   var isDoc = req.mode === "navigate" || /\\.html$/.test(new URL(req.url).pathname);
   if (isDoc) {
-    ev.respondWith(
-      fetch(req).then(function (res) {
+    /* with weak reception the network may take a minute to give up: the page kept
+       from last time opens after a few seconds, and the new one waits for next time */
+    var fresh = fetch(req).then(function (res) {
         if (res && res.ok) {
           var copy = res.clone();
           caches.open(CACHE).then(function (c) { c.put(req, copy); });
         }
         return res;
-      }).catch(function () {
-        return caches.match(req).then(function (hit) { return hit || caches.match("./index.html"); });
-      })
-    );
+      });
+    function kept() { return caches.match(req).then(function (hit) { return hit || caches.match("./index.html"); }); }
+    ev.waitUntil(fresh.catch(function () {}));
+    ev.respondWith(Promise.race([
+      fresh.catch(kept),
+      new Promise(function (done) { setTimeout(function () { kept().then(function (hit) { if (hit) done(hit); }); }, 4000); })
+    ]));
     return;
   }
 

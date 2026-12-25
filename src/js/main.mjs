@@ -20,6 +20,7 @@ import { deptActions, wireDepts } from "./screens/depts.mjs";
 import { closeOpening, showOpening } from "./loader.mjs";
 import { APP_NAME } from "./version.mjs";
 import { drawPast, pastActions, pastHead } from "./screens/past.mjs";
+import { deletedActions, deletedHead, drawDeleted } from "./screens/deleted.mjs";
 import { drawEdit, dropDept, editActions, editFoot, editHead, wireEdit } from "./screens/editlist.mjs";
 import { drawSettings, settingsActions, settingsHead, wireSettings } from "./screens/settings.mjs";
 import { runSelfTest } from "./selftest.mjs";
@@ -31,10 +32,11 @@ registerScreen("list", drawListScreen, { head: listHead, foot: listFoot, bare: t
 registerScreen("add", drawAdd, { head: addHead, bare: true, quiet: redrawAdd });
 registerScreen("edit", drawEdit, { head: editHead, foot: editFoot, bare: true, quiet: function () {} });
 registerScreen("past", drawPast, { head: pastHead, bare: true });
+registerScreen("deleted", drawDeleted, { head: deletedHead, bare: true });
 registerScreen("data", drawSettings, { head: settingsHead });
 
 /* every button names its action in data-act */
-var actions = Object.assign({ "shop-pick": function () { pickShop(); } }, checkActions, productActions, listsActions, listActions, addActions, pastActions, deptActions, photoActions, editActions, settingsActions);
+var actions = Object.assign({ "shop-pick": function () { pickShop(); } }, checkActions, productActions, listsActions, listActions, addActions, pastActions, deletedActions, deptActions, photoActions, editActions, settingsActions);
 /* The app opens on the lists; on the list itself, for someone who was in one. */
 var KEY_LAST = "familyLists.lastScreen";
 function show(address) {

@@ -171,6 +171,13 @@ export function joinPrices() {
   reconcilePrices();
   return true;
 }
+/* prices brought back after someone deleted them are new again, not "deleted by the others" */
+export function forgetAgreed(ids) {
+  var base = readMap("base");
+  if (!ids.length) return;
+  ids.forEach(function (id) { delete base[id]; });
+  lsSet(keyOf("base"), JSON.stringify(base));
+}
 function settleLater(ms) { clearTimeout(settleTimer); settleTimer = setTimeout(reconcilePrices, ms); }
 function noteSave() {
   var now = idsHere(), gone = readMap("gone");

@@ -3,10 +3,14 @@
    tap from coming back; there is no shopping mode. One button ends the shop and
    clears the bottom. */
 import { esc } from "../format.mjs";
-import { LIST_UNITS, amountText, artOf, byDept, deleteListOps, deptOrder, dropOps, editOps, family, finishOps, itemId, itemsIn, knownDept, nameKey, nameOf, noteOf, notesOf, returnAllOps, stepQty, takeOffOps, tapOps, viewOf, REMOVED } from "../family.mjs";
-import { productNameTaken, view } from "../catalog.mjs";
-import { store } from "../store.mjs";
-import { NEW_DEPT, fillDepts } from "../pickers.mjs";
+import { LIST_UNITS, amountText, artOf, byDept, deleteListOps, deptOrder, dropOps, editOps, family, finishOps, itemId, itemsIn, knownDept, nameKey, nameOf, noteOf, notesOf, oldListOps, returnAllOps, stepQty, takeOffOps, tapOps, viewOf, REMOVED } from "../family.mjs";
+import { productNameTaken, storeKey, storeNames, view } from "../catalog.mjs";
+import { currentShop, store } from "../store.mjs";
+import { money, moneyU } from "../format.mjs";
+import { rankEntries, usualPack } from "../pricing.mjs";
+import { openEntry } from "../forms.mjs";
+import { trashOps } from "../trash.mjs";
+import { NEW_DEPT, draftOf, fillDepts } from "../pickers.mjs";
 import { ask, backBar, change, closeDialog, commitShared, drawing, el, goBack, icon, openDialog, render, thumbImg, toast } from "../ui.mjs";
 import { bagArt } from "../bag.mjs";
 import { drawPhotoField, openPhotoField } from "./photos.mjs";
@@ -31,10 +35,11 @@ export function listHead() {
 export function drawList() {
   var l = listHere();
   if (!l) return goneHtml();
-  var v = viewOf(family.data, view.arg, Date.now()), past = allPast === view.arg ? v.past : v.past.slice(0, PAST_SHOWN), html = familyNotice(), notes = notesOf(family.data);
+  var v = viewOf(family.data, view.arg, Date.now()), past = allPast === view.arg ? v.past : v.past.slice(0, PAST_SHOWN), html = familyNotice(), notes = notesOf(family.data), prices = {};
+  store.state.products.forEach(function (p) { if (p.entries.length) prices[nameKey(p.name)] = p; });
   if (!v.need.length) html += '<div class="empty">' + bagArt("bag--mid") + "<h2>" + (v.done ? "הכול סומן" : "אין מה לקנות כרגע") + "</h2>" + (v.done ? finishBtn("btn--primary btn--full") : "") + "<p>" + (v.done ? "הסיום מפנה את הרשימה לקנייה הבאה. מה שקניתם נשמר בקניות קודמות." : "מוסיפים מוצר בכפתור למטה.") + "</p></div>";
   html += v.groups.map(function (g) {
-    return '<section class="card card--list card--dept" data-key="dept|' + esc(g.dept) + '"><div class="dept">' + drawing(artOf(g.dept)) + "<h2>" + esc(g.dept) + "</h2>" + gripBtn("dept_" + g.dept, g.dept) + "</div>" + g.items.map(function (x) { return needRow(x, noteOf(family.data, x.id, notes)); }).join("") + "</section>";
+    return '<section class="card card--list card--dept" data-key="dept|' + esc(g.dept) + '"><div class="dept">' + drawing(artOf(g.dept)) + "<h2>" + esc(g.dept) + "</h2>" + gripBtn("dept_" + g.dept, g.dept) + "</div>" + g.items.map(function (x) { return needRow(x, [noteOf(family.data, x.id, notes), priceLine(prices[nameKey(x.name)], l)].filter(Boolean).join(" · ")); }).join("") + "</section>";
   }).join("");
   /* what came off the list, whoever took it off, until someone clears it */
   if (v.off.length) html += '<section class="card card--list card--off"><div class="dept"><h2>ירדו מהרשימה</h2><small>לחיצה מחזירה לרשימה</small></div>' + v.off.map(function (x) {
@@ -45,12 +50,25 @@ export function drawList() {
   if (el("cartDlg").open) drawOff(); /* someone else may be ticking too */
   return html;
 }
+/* where it is cheapest, as far as the family has recorded */
+export function priceLine(p, l) {
+  if (!p) return "";
+  var r = rankEntries(p), top = r.rows[0], here = l.stores.some(function (s) { return storeKey(s) === storeKey(top.entry.storeName); });
+  return (r.rows.length > 1 && !here ? "זול יותר ב" : "") + top.entry.storeName + " " + (top.up != null ? moneyU(top.up) + " " + r.basis.label : money(top.snap.price) + " לאריזה");
+}
+/* the price that was just paid: offered after a tick, never asked for */
+function priceAfter(x) {
+  var l = listHere(), shops = l ? l.stores.concat(storeNames().filter(function (s) { return storeKey(s) === storeKey(l.name); })) : [], now = currentShop();
+  var shop = shops.some(function (s) { return storeKey(s) === storeKey(now); }) || !shops.length ? now : shops.length === 1 || storeKey(shops[0]) === storeKey(l.name) ? shops[0] : "";
+  var p = store.state.products.filter(function (y) { return nameKey(y.name) === nameKey(x.name); })[0] || draftOf(x.name), pack = usualPack(p, shop);
+  openEntry("add", p, null, { shop: shop, pack: pack || (x.unit === "ק״ג" ? { size: 1, qty: 1, unit: "kg" } : null) });
+}
 function pastRow(x) {
   return slideRow(x, '<button type="button" class="item__main" id="tap_' + esc(x.id) + '" data-act="item-tap" data-i="' + esc(x.id) + '" aria-label="' + esc(x.name) + ', החזרה לרשימה"><span class="dot dot--add">' + icon("plus") + '</span><span class="item__text">' + esc(x.name) + "</span></button>" + photoBtn(x) + editBtn(x));
 }
 /* bought, or taken off without buying */
 function offDot(x) { return x.off === REMOVED ? '<span class="dot dot--off">' + icon("close") + "</span>" : '<span class="dot dot--done">' + icon("check") + "</span>"; }
-function finishBtn(kind) { return '<button type="button" class="btn ' + kind + '" id="finish" data-act="cart-finish"' + (family.online ? "" : " disabled") + ">סיום קנייה</button>"; }
+function finishBtn(kind) { return '<button type="button" class="btn ' + kind + '" id="finish" data-act="cart-finish">סיום קנייה</button>'; }
 export function pastBtn() { return '<button type="button" class="btn btn--past" id="openPast" data-act="past-open">' + icon("history") + "<span>קניות קודמות</span></button>"; }
 function slideRow(x, inside) {
   return '<div class="item"><div class="item__bin" aria-hidden="true">' + icon(x.boughtAt ? "bin" : "close") + "<span>" + (x.boughtAt ? "מחיקה" : "הסרה") + '</span></div><div class="item__slide" data-swipe="' + esc(x.id) + '">' + inside + "</div></div>";
@@ -73,16 +91,20 @@ function needRow(x, note) {
 export function listFoot() {
   if (!listHere()) return "";
   var n = viewOf(family.data, view.arg, Date.now()).off.length;
-  return '<button type="button" class="btn btn--add" id="addItem" data-screen="add/' + view.arg + '"' + (family.online ? "" : " disabled") + ">" + icon("plus") + "הוספת מוצר</button>" +
+  return '<button type="button" class="btn btn--add" id="addItem" data-screen="add/' + view.arg + '">' + icon("plus") + "הוספת מוצר</button>" +
     (n ? '<button type="button" class="btn btn--cart" id="openCart" data-act="cart-open" aria-haspopup="dialog">' + icon("check") + 'ירדו <span class="num">' + n + "</span></button>" : "");
 }
 
 /* ---------- actions ---------- */
+function listGoneOps(id) {
+  var ops = deleteListOps(family.data, id), now = Date.now();
+  return ops.concat(oldListOps(family.data, id, now), trashOps(family.data, "list", listHere().name, ops, [], family.me, now));
+}
 /* for the whole family, so it asks first, and undo brings back the list with all in it */
 export function deleteList(leave) {
   var l = listHere(), id = view.arg, n = itemsIn(family.data, id).length;
-  ask("למחוק את הרשימה " + l.name + "? היא תימחק אצל כל המשפחה" + (n === 0 ? "." : ". המוצרים שבה יישארו בכל המוצרים."), "מחיקה", true).then(function (yes) {
-    if (yes && change("הרשימה נמחקה: " + l.name, deleteListOps(family.data, id))) leave();
+  ask("למחוק את הרשימה " + l.name + "? היא תימחק אצל כל המשפחה" + (n === 0 ? "." : ". המוצרים שבה יישארו בכל המוצרים.") + " אפשר לשחזר אותה בהגדרות במשך 30 יום.", "מחיקה", true).then(function (yes) {
+    if (yes && change("הרשימה נמחקה: " + l.name, listGoneOps(id))) leave();
   });
 }
 export function itemById(id) { return family.data.items[id] ? Object.assign({ id: id }, family.data.items[id]) : null; }
@@ -128,14 +150,14 @@ export var listActions = {
   "cart-back": function (d) { var x = itemById(d.i); if (x && x.boughtAt) change("", tapOps(x, family.me, Date.now())); },
   "cart-all-back": function () { var ops = returnAllOps(family.data, view.arg, family.me, Date.now()); change("הכול חזר לרשימה", ops); },
   "cart-finish": function () {
-    var ops = finishOps(family.data, view.arg, Date.now()), n = ops.length;
+    var ops = finishOps(family.data, view.arg, Date.now()), n = viewOf(family.data, view.arg, Date.now()).off.length;
     if (change("הקנייה הסתיימה: " + (n === 1 ? "מוצר אחד" : n + " מוצרים"), ops)) window.scrollTo(0, 0);
   },
   "list-back": function () { goBack("stores"); },
   "list-delete": function () { deleteList(function () { goBack("stores"); }); },
   "item-tap": function (d) {
     var x = itemById(d.i);
-    if (x) change((x.boughtAt ? "חזר לרשימה: " : "סומן: ") + x.name, tapOps(x, family.me, Date.now()));
+    if (x) change((x.boughtAt ? "חזר לרשימה: " : "סומן: ") + x.name, tapOps(x, family.me, Date.now()), null, x.boughtAt ? null : { label: "מחיר", run: function () { priceAfter(x); } });
   },
   "item-off": function (d) { removeItem(d.i); },
   "item-edit": function (d) { var x = itemById(d.i); if (x) openItem(x); },

@@ -38,4 +38,5 @@ The logic suite covers the data. These need a person and a phone.
 2. Add their Gmail in הגדרות. They press ניסיון נוסף and the lists appear.
 3. Tick, add and rename on one phone: the other shows it at once, with the right name.
 4. Undo a tick after the other person changed the quantity: the quantity stays.
-5. Flight mode: the list stays readable and changes are refused.
+5. Flight mode: tick and add, close the app, open it again: all of it is there. Turn flight mode off: it reaches the other phone.
+6. Delete a product with a price, then הגדרות > נמחקו לאחרונה > שחזור on the other phone: both are back.

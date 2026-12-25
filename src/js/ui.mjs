@@ -6,7 +6,7 @@ import { keepAwake } from "./phone.mjs";
 import { currentShop, save, setCurrentShop, store } from "./store.mjs";
 import { view } from "./catalog.mjs";
 import { normalizeState } from "./schema.mjs";
-import { family, invertOps } from "./family.mjs";
+import { family, invertOps, worksOffline } from "./family.mjs";
 import { sendOps } from "./sync.mjs";
 
 export function el(id) { return document.getElementById(id); }
@@ -114,7 +114,7 @@ export function replaceScreen(address) {
    Every edit goes through here: keep an undo copy, change, save, redraw, and
    only say it worked if it reached the device. The family's lists have their own
    way in, change(), below. */
-export function commit(label, change) {
+export function commit(label, change, extra) {
   var before = { json: JSON.stringify(store.state), shop: currentShop() };
   change();
   var ok = save();
@@ -122,7 +122,7 @@ export function commit(label, change) {
   store.undo = label ? before : null;
   hideToast();
   render();
-  if (ok && label) toast(label, undo, 7000);
+  if (ok && label) toast(label, undo, 7000, extra);
   return ok;
 }
 function undo() {
@@ -134,30 +134,32 @@ function undo() {
 }
 /* Change the shared lists. Undo writes the opposite of these writes and nothing
    more, so what someone else changed meanwhile stays. */
-export function change(label, ops, failed) {
+export function change(label, ops, failed, extra) {
   if (!ops.length) return false;
-  if (!family.online) { toast("אין חיבור לאינטרנט, ולכן השינוי לא נשמר."); return false; }
+  if (!family.online && !worksOffline(ops)) { toast("אין קליטה. את השינוי הזה אפשר לעשות כשהיא תחזור."); return false; }
   var back = invertOps(family.data, ops);
   hideToast();
   sendOps(ops).catch(failed || function () { toast("השינוי לא נשמר. כדאי לנסות שוב."); });
-  if (label) toast(label, function () { change("", back); hideToast(); });
+  if (label) toast(label, function () { change("", back); hideToast(); }, extra ? 7000 : 0, extra);
   return true;
 }
 /* One edit that touches this phone's prices and the family's lists together:
    both or neither, and one undo for the two. */
 export function commitShared(label, edit, ops) {
   if (!ops.length) return commit(label, edit);
-  if (!family.online) { toast("אין חיבור לאינטרנט, ולכן השינוי לא נשמר."); return false; }
+  if (!family.online) { toast("אין קליטה. את השינוי הזה אפשר לעשות כשהיא תחזור."); return false; }
   var back = invertOps(family.data, ops), ok = commit(label, edit);
   sendOps(ops).catch(function () { toast("השינוי ברשימות לא נשמר. כדאי לנסות שוב."); });
   if (ok && label) toast(label, function () { undo(); change("", back); }, 7000);
   return ok;
 }
 var toastTimer = null;
-export function toast(text, onUndo, ms) {
+/* `extra`: one more thing to do right after, { label, run } */
+export function toast(text, onUndo, ms, extra) {
   hideToast();
-  el("toast").innerHTML = '<div class="toast"><span>' + esc(text) + "</span>" + (onUndo ? '<button type="button" id="undoBtn">ביטול</button>' : "") + "</div>";
+  el("toast").innerHTML = '<div class="toast"><span>' + esc(text) + "</span>" + (extra ? '<button type="button" id="toastMore">' + esc(extra.label) + "</button>" : "") + (onUndo ? '<button type="button" id="undoBtn">ביטול</button>' : "") + "</div>";
   if (onUndo) el("undoBtn").addEventListener("click", onUndo);
+  if (extra) el("toastMore").addEventListener("click", function () { hideToast(); extra.run(); });
   toastTimer = setTimeout(hideToast, ms || 5000);
 }
 function hideToast() { clearTimeout(toastTimer); el("toast").innerHTML = ""; }

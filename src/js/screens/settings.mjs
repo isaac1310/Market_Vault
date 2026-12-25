@@ -6,13 +6,15 @@ import { SCHEMA_VERSION, mergeInto, normalizeState, validateImport } from "../sc
 import { KEY_BACKUP, backupOverdue, currentShop, lastExportDate, lsGet, lsSet, markExported, setCurrentShop, store } from "../store.mjs";
 import { applyPerKilo, catalogue, deptOfProduct, incompleteEntries, perKiloEntries, storeCounts, storeExists, storeKey, storeNames, view } from "../catalog.mjs";
 import { artOf, copiesOf, deptNames, family, importOps, looseKey, nameKey, members, membersOps, missingDepts, nameOf, readLists } from "../family.mjs";
-import { ask, askChoice, change, closeDialog, commit, drawing, el, icon, openDialog, openSheet, promptText, render, say, setScreen, titleBar, toast } from "../ui.mjs";
+import { ask, askChoice, change, closeDialog, commit, commitShared, drawing, el, icon, openDialog, openSheet, promptText, render, say, setScreen, titleBar, toast } from "../ui.mjs";
 import { OTHER_DEPT } from "../departments.mjs";
 import { listsBackup, readListsBackup, restorePlan } from "../backup.mjs";
 import { pricesJoined } from "../prices.mjs";
 import { familyExtras, pastPurchases } from "../sync.mjs";
 import { LOOKS, TEXT_SIZES, lookNow, setLook, setTextSize, textSize } from "../phone.mjs";
 import { newShop } from "../pickers.mjs";
+import { pricesTrash } from "./products.mjs";
+import { openBin } from "./deleted.mjs";
 import { startFillQueue } from "../forms.mjs";
 
 export function settingsHead() { return titleBar("הגדרות"); }
@@ -97,7 +99,7 @@ export function drawSettings() {
   html += '<section class="card"><div><h2>גיבוי</h2><p class="hint">' + (pricesJoined() ? "המחירים משותפים למשפחה. עותק בקובץ שומר גם ממחיקה בטעות. " : "המחירים נמצאים רק במכשיר הזה. ") + (family.status === "ready" && family.kind !== "demo" ? "הקובץ שומר גם את הרשימות של המשפחה. " : "") + (last ? "הגיבוי האחרון: " + shortDate(last) + ", " + ageLabel(last) + "." : "עוד לא נשמר גיבוי.") + "</p></div>" +
     '<button type="button" class="btn btn--full' + (backupOverdue() ? " btn--primary" : "") + '" data-act="export">שמירת גיבוי לקובץ</button><button type="button" class="btn btn--full" data-act="import">טעינה מקובץ</button>' +
     (lsGet(KEY_BACKUP) ? '<button type="button" class="btn btn--full" data-act="restore">חזרה למצב שלפני הטעינה האחרונה</button>' : "") + "</section>";
-  if (family.status === "ready") html += deptsHtml();
+  if (family.status === "ready") html += '<section class="card"><div><h2>נמחקו לאחרונה</h2><p class="hint">מוצרים, רשימות ומחירים שנמחקו ב-30 הימים האחרונים. לחיצה אחת מחזירה.</p></div><button type="button" class="btn btn--full" id="openBin" data-act="deleted-open">מה נמחק</button></section>' + deptsHtml();
   html += manage("shops", "חנויות", storeNames(), storeCounts(), "מחירים", "shop");
   if (family.status === "ready" || family.status === "denied") html += '<button type="button" class="btn btn--full" data-act="family-out">יציאה מהחשבון</button>';
   return html + '<p class="hint">' + (family.kind === "demo" ? "גרסת ניסיון: הרשימות הן נתוני בדיקה ונשמרות רק כאן." : "הרשימות מסתנכרנות בין הטלפונים דרך Google.") + (pricesJoined() ? " גם המחירים משותפים.<br>" : " המחירים נשארים בטלפון הזה.<br>") + "<bdi>" + APP_NAME + '</bdi> <span class="num">' + APP_VERSION + "</span>, מבנה נתונים " + SCHEMA_VERSION + "</p>";
@@ -128,12 +130,16 @@ function editName(name, k) {
     openSheet("למזג את " + name + " לתוך", others.map(function (to) { return { label: to, run: function () { commit(name + " מוזג לתוך " + to, function () { k.move(name, to); }); } }; }));
   } });
   items.push({ label: "מחיקה", danger: true, run: function () {
-    ask(k.warning(name, k.counts()[name] || 0), "מחיקה", true).then(function (yes) { if (yes) commit("נמחק: " + name, function () { k.remove(name); }); });
+    ask(k.warning(name, k.counts()[name] || 0), "מחיקה", true).then(function (yes) { if (yes) commitShared("נמחק: " + name, function () { k.remove(name); }, k.trash(name)); });
   } });
   openSheet(name, items);
 }
 var SHOPS = { names: storeNames, counts: storeCounts, exists: storeExists, move: moveShop,
   warning: function (n, c) { return "למחוק את " + n + "?" + (c ? " יחד איתה יימחקו גם המחירים שנשמרו בה (" + c + ")" + (pricesJoined() ? ", אצל כל המשפחה." : ".") : ""); },
+  trash: function (n) {
+    function gone(e) { return storeKey(e.storeName) === n; }
+    return pricesTrash("shop", n, store.state.products.filter(function (p) { return p.entries.some(gone); }).map(function (p) { return Object.assign({}, p, { entries: p.entries.filter(gone) }); }));
+  },
   remove: function (n) {
     store.state.products.forEach(function (p) { p.entries = p.entries.filter(function (e) { return storeKey(e.storeName) !== n; }); });
     store.state.stores = store.state.stores.filter(function (s) { return s !== n; });
@@ -209,6 +215,7 @@ function restore() {
 }
 
 export var settingsActions = {
+  "deleted-open": function () { openBin(); setScreen("deleted"); },
   look: function (d) { setLook(d.n); render(); },
   "text-size": function (d) { setTextSize(d.n); render(); },
   "member-add": addMember, member: function (d) { openMember(d.m); }, "lists-in": openListsIn, "lists-file": function () { el("listsFile").click(); },

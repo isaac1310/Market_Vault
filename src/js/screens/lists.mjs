@@ -30,8 +30,8 @@ export function familyGate() {
 }
 /* one line above any shared list while something keeps it from being shared */
 export function familyNotice() {
-  if (!family.online) return '<div class="notice notice--dark" role="status"><p><b>אין חיבור לאינטרנט</b><br>אפשר לראות את הרשימה. לשנות אותה אפשר כשהחיבור יחזור.</p></div>';
-  if (family.slow) return '<div class="notice notice--dark" role="status"><p><b>השינוי האחרון עוד לא נשמר</b><br>החיבור איטי. לא סוגרים את האפליקציה עד שההודעה נעלמת.</p></div>';
+  if (!family.online) return '<div class="notice notice--dark" role="status"><p><b>אין קליטה, וממשיכים כרגיל</b><br>מה שמסמנים ומוסיפים נשמר בטלפון, ונשלח לבד כשהקליטה חוזרת.</p></div>';
+  if (family.slow) return '<div class="notice notice--dark" role="status"><p><b>הקליטה חלשה</b><br>השינויים האחרונים שמורים בטלפון, ויישלחו לבד.</p></div>';
   return "";
 }
 
@@ -55,7 +55,7 @@ export function drawLists() {
   return familyNotice() + pricesNotice() +
     (old ? '<div class="notice"><p>' + (old === 1 ? "מוצר אחד מסומן" : old + " מוצרים מסומנים") + ' מהרשימה הישנה באפליקציה.</p><button type="button" class="btn" data-act="old-list">העברה לרשימה משותפת</button></div>' : "") +
     (lists.length ? "" : '<div class="empty">' + bagArt("bag--mid") + "<h2>עוד אין רשימות</h2><p>יוצרים את הראשונה, למשל ״סופר״.</p></div>") +
-    '<ul class="stack">' + full.map(listRow).join("") + (full.length && empty.length ? '<li class="label-row">אין מה לקנות</li>' : "") + empty.map(listRow).join("") + '</ul><button type="button" class="btn btn--dashed" data-screen="edit/new">' + icon("plus") + "רשימה חדשה</button>";
+    '<ul class="stack">' + full.map(listRow).join("") + (full.length && empty.length ? '<li class="label-row">אין מה לקנות</li>' : "") + empty.map(listRow).join("") + '</ul><button type="button" class="btn btn--dashed" data-screen="edit/new">' + icon("plus") + 'רשימה חדשה</button><button type="button" class="btn btn--text" id="allPast" data-act="past-everything">' + icon("history") + "קניות קודמות מכל הרשימות</button>";
 }
 function listRow(l) {
   var n = l.left;
@@ -78,7 +78,10 @@ export var listsActions = {
   "family-in": function () { signIn(); },
   "family-demo": function () { openDemo(); },
   "family-retry": function () { reconnect(); },
-  "family-out": function () { leaveFamily(); setScreen("stores"); },
+  "family-out": function () {
+    if (family.waiting) { say("יש שינויים שעוד לא נשלחו למשפחה. אפשר לצאת אחרי שהקליטה חוזרת."); return; }
+    leaveFamily(); setScreen("stores");
+  },
   "old-list": function () {
     openSheet("לאיזו רשימה להעביר?", allLists(family.data).map(function (l) { return { label: l.name, run: function () { moveOldList(l.id); } }; }));
   }
