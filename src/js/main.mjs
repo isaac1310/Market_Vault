@@ -4,6 +4,7 @@ import { view } from "./catalog.mjs";
 import { loadCompare } from "./compare.mjs";
 import { family } from "./family.mjs";
 import { KEY_SIGNED, startFamily } from "./sync.mjs";
+import { reconcilePrices, startPrices } from "./prices.mjs";
 import { redrawShared, registerScreen, setScreen, wireDialogs } from "./ui.mjs";
 import { gestureBusy, wireGestures } from "./gestures.mjs";
 import { pickForField, pickShop } from "./pickers.mjs";
@@ -54,7 +55,7 @@ window.addEventListener("hashchange", function () { if (location.hash.slice(1) !
 
 /* a change from another phone waits for the finger to lift */
 var late = false;
-function sharedChanged() { if (family.status !== "loading") closeOpening(); if (gestureBusy()) late = true; else redrawShared(); }
+function sharedChanged() { reconcilePrices(); if (family.status !== "loading") closeOpening(); if (gestureBusy()) late = true; else redrawShared(); }
 wireGestures({
   remove: removeItem,
   move: function (from, to, after) {
@@ -69,6 +70,7 @@ wireDialogs(); wireForms(); wireCheck(); wireProducts(); wireList(); wireAdd(); 
 applyTextSize();
 load();
 loadCompare();
+startPrices(redrawShared);
 startFamily(sharedChanged);
 show(location.hash.slice(1) || (lsGet(KEY_SIGNED) ? lsGet(KEY_LAST) : ""));
 if (family.status === "loading" && /^(stores|list)$/.test(view.screen)) showOpening(APP_NAME);

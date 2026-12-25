@@ -24,10 +24,14 @@ export var store = {
 export function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 export function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
 
+/* told after every save, except the ones that bring in the family's prices */
+var onSave = function () {};
+export function watchSaves(fn) { onSave = fn; }
 /* Returns whether it worked. Callers must not announce "saved" on false. */
-export function save() {
+export function save(quiet) {
   var ok = lsSet(KEY_V2, JSON.stringify(store.state));
   store.saveFailed = !ok;
+  if (!quiet) onSave();
   return ok;
 }
 

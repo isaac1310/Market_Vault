@@ -12,6 +12,8 @@ import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit, startOff
 import { parseProductPaste, pastePrompt } from "./paste.mjs";
 import { CART_MS, takeOffOps, addGeneralOps, generalItems, copiesOf, dropOps, deleteProductOps, looseKey, family, finishOps, firstName, returnAllOps, noteOf, removeOps, deptNames, deptsToAdd, knownDept, missingDepts, photosIn, removePhotoOps, setPhotoOps, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, tapOps, viewOf } from "./family.mjs";
 import { offersDemo } from "./config.mjs";
+import { SEED_V1 } from "./seed.mjs";
+import { agreedPrices, settlePrices, sharedPrices, untouchedSeed } from "./prices.mjs";
 import { listsBackup, readListsBackup, restorePlan } from "./backup.mjs";
 import { DEPT_NAMES, deptFor, guessDept, ownDeptFor } from "./departments.mjs";
 
@@ -668,6 +670,43 @@ export function selfTests() {
     var was = JSON.stringify(d), ops = returnAllOps(d, "a", "me", NOW), back = invertOps(d, ops); applyOps(d, ops);
     var v = viewOf(d, "a", NOW), ok = v.need.length === 3 && !v.off.length && !v.past.length && ops.filter(function (o) { return o.col === "purchases" && o.del; }).length === 2 && !d.items[id("חלב")].times;
     applyOps(d, back); return ok && JSON.stringify(d) === was && back.filter(function (o) { return o.col === "purchases" && o.set; }).length === 2;
+  });
+  /* two phones and the family between them */
+  function phones() {
+    var d = familyOf([]), list = [0, 1].map(function () { return { products: [], base: {}, gone: {} }; });
+    list.forEach(function (ph) {
+      ph.settle = function (hold) { return withData(d, ph.products, function () {
+        var r = settlePrices(ph.products, d, ph.base, ph.gone, "me", hold); applyOps(d, r.ops); ph.base = agreedPrices(ph.products, d, ph.base); return r; }); };
+      ph.price = function (name) { return ph.products.filter(function (p) { return p.name === name; }).map(function (p) { return p.entries.map(function (e) { return e.storeName + e.history.map(function (h) { return h.price; }).join("+"); }).sort().join(); })[0]; };
+    });
+    return { d: d, a: list[0], b: list[1] };
+  }
+  function priced1(name, shop, price, date) { return normalizeState({ version: SCHEMA_VERSION, products: [{ name: name, defaultUnit: "kg", entries: [{ storeName: shop, history: [{ qty: 1, size: 1, unit: "kg", price: price, date: date || "2026-12-01" }] }] }] }).products[0]; }
+  t("מחירים משותפים — שני טלפונים עם מחירים שונים מגיעים לאותו דבר, בלי לאבד אף מחיר", function () {
+    var f = phones(); f.a.products.push(priced1("עגבניות", "רמי לוי", 5), priced1("בננות", "דבאח", 6)); f.b.products.push(priced1("עגבניות", "ויקטורי", 7), priced1("בננות", "דבאח", 8, "2026-12-05"));
+    f.a.settle(); f.b.settle(); f.a.settle(); f.b.settle();
+    return ["a", "b"].every(function (w) { return f[w].price("עגבניות") === "ויקטורי7,רמי לוי5" && f[w].price("בננות") === "דבאח6+8" && f[w].products.length === 2; }) && !f.a.settle().ops.length && !f.b.settle().ops.length;
+  });
+  t("מחירים משותפים — שינוי, מחיקה ושם חדש עוברים לטלפון השני", function () {
+    var f = phones(); f.a.products.push(priced1("עגבניות", "רמי לוי", 5), priced1("בננות", "דבאח", 6)); f.a.settle(); f.b.settle();
+    f.b.products.filter(function (p) { return p.name === "עגבניות"; })[0].entries[0].history.push(Object.assign({}, f.a.products[0].entries[0].history[0], { price: 4, date: "2026-12-10" })); f.b.settle(); f.a.settle();
+    var changed = f.a.price("עגבניות") === "רמי לוי5+4", p = f.a.products.filter(function (x) { return x.name === "בננות"; })[0]; f.a.gone[p.entries[0].id] = 1; p.entries = []; f.a.settle(); f.b.settle();
+    var gone = f.b.price("בננות") === undefined, x = f.a.products.filter(function (y) { return y.name === "עגבניות"; })[0]; applyOps(f.d, editOps(f.d, rowOf(f.d, itemId("", "עגבניות")), Object.assign(rowOf(f.d, itemId("", "עגבניות")), { name: "עגבניות שרי" }))); x.name = "עגבניות שרי"; f.a.settle(); f.b.settle();
+    return changed && gone && f.b.price("עגבניות שרי") === "רמי לוי5+4" && f.b.products.length === 1;
+  });
+  t("מחירים משותפים — שניהם עדכנו את אותו מחיר בלי חיבור: שני העדכונים נשמרים", function () {
+    var f = phones(); f.a.products.push(priced1("עגבניות", "רמי לוי", 5)); f.a.settle(); f.b.settle();
+    function add(ph, price, date) { var h = ph.products[0].entries[0].history; h.push(Object.assign({}, h[0], { price: price, date: date })); }
+    add(f.a, 6, "2026-12-11"); add(f.b, 7, "2026-12-12"); f.b.settle(); f.a.settle(); f.b.settle();
+    return f.a.price("עגבניות") === "רמי לוי5+6+7" && f.b.price("עגבניות") === f.a.price("עגבניות");
+  });
+  t("מחירים משותפים — טלפון ריק לא מוחק, מחירי הדוגמה לא נכנסים, וביטול פתוח מעכב רק משיכה", function () {
+    var f = phones(); f.a.products.push(priced1("עגבניות", "רמי לוי", 5), priced1("חיתולים מידה 3", "ויקטורי", 30)); f.a.settle(); f.b.settle(); f.b.products = []; f.b.settle();
+    var back = f.b.price("עגבניות") === "רמי לוי5" && f.a.settle().ops.length === 0;
+    f.b.products = migrateV1(JSON.parse(JSON.stringify(SEED_V1))).products; f.b.base = {}; var samples = f.b.products.every(function (p) { return p.entries.every(untouchedSeed); }), r = f.b.settle();
+    var clean = !r.ops.length && r.dropped.length > 30 && f.b.products.length === 2 && f.b.price("חיתולים מידה 3") === "ויקטורי30" && sharedPrices(f.d).count === 2;
+    f.b.products = [priced1("חלב", "דבאח", 3)]; f.b.base = {}; r = f.b.settle(true);
+    return back && samples && clean && r.ops.length === 1 && !r.changed && f.b.products.length === 1 && sharedPrices(f.d).count === 3;
   });
   t("רשימה — הסרה בלי קנייה נשארת למטה, לא נספרת כקנייה, וחוזרת בלחיצה", function () {
     var d = familyOf(["חלב", "לחם"]), id = itemId("a", "חלב"), ops = takeOffOps(rowOf(d, id), "me", NOW); applyOps(d, ops);

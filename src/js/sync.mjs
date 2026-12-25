@@ -34,7 +34,7 @@ export function leaveFamily() {
   lsSet(KEY_SIGNED, "");
   source.close(); photos = {};
   use("firebase");
-  news({ status: "signedout", me: "", slow: false, data: emptyFamily() });
+  news({ status: "signedout", fresh: false, me: "", slow: false, data: emptyFamily() });
 }
 /* everything bought since then, for the past shops screen */
 export function pastPurchases(since) { return source.past(since); }
@@ -79,7 +79,7 @@ function demoSource() {
   function read() {
     try { var d = JSON.parse(lsGet(KEY_DEMO)); if (d && !d.purchases) d.purchases = demoFamily(Date.now()).purchases; if (d && !d.photos) d.photos = {}; return d; } catch (e) { return null; }
   }
-  function ready() { lsSet(KEY_SIGNED, "demo"); news({ status: "ready", me: "me@example.com", data: read() || demoFamily(Date.now()) }); }
+  function ready() { lsSet(KEY_SIGNED, "demo"); news({ status: "ready", fresh: true, me: "me@example.com", data: read() || demoFamily(Date.now()) }); }
   /* a second tab plays the second phone */
   window.addEventListener("storage", function (ev) { if (ev.key === KEY_DEMO && family.kind === "demo" && family.status === "ready") ready(); });
   return {
@@ -123,7 +123,7 @@ function cloudSource(config) {
   function enter(user) {
     var me = String(user.email).toLowerCase();
     if (opened === me) return;
-    stop(); opened = me;
+    stop(); opened = me; family.fresh = false;
     lsSet(KEY_SIGNED, "1");
     news({ status: "loading", me: me });
     var home = ref("family", "home");
@@ -142,6 +142,7 @@ function cloudSource(config) {
       ["lists", "items"].forEach(function (col) {
         stops.push(fb.onSnapshot(fb.collection(db, "families", "home", col), function (s) {
           s.docChanges().forEach(function (c) { if (c.type === "removed") delete data[col][c.doc.id]; else data[col][c.doc.id] = c.doc.data(); });
+          if (col === "items" && !s.metadata.fromCache) family.fresh = true;
           arrived(col);
         }, failed));
       });
@@ -182,7 +183,7 @@ function cloudSource(config) {
         var batch = fb.writeBatch(db);
         part.forEach(function (o) {
           var r = ref(o.col, o.id);
-          if (o.del) batch.delete(r); else if (o.set) batch.set(r, o.set); else batch.update(r, o.patch);
+          if (o.del) batch.delete(r); else if (o.set) batch.set(r, o.set); else if (o.merge) batch.set(r, o.merge, { merge: true }); else batch.update(r, o.patch);
         });
         return batch.commit();
       })).then(done, function (e) { done(); throw e; });

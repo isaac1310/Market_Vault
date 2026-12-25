@@ -10,8 +10,9 @@ a bigger pack never wins just by looking cheaper at the till.
 It also holds the family's shared shopping lists: everyone sees a change at once.
 
 No framework and no build dependencies. Prices live in the browser's
-`localStorage` on one device and are never uploaded. The lists live in Firebase
-(Firestore, Google sign-in); nothing of it loads until someone opens the lists.
+`localStorage`, and once a phone has shared them, on the family's products too.
+The lists live in Firebase (Firestore, Google sign-in); nothing of it loads until
+someone opens the lists, and the price check works without an account.
 
 The app opens on the family's lists.
 
@@ -50,8 +51,13 @@ History, the family's lists and data tidying live on the other tabs.
   whole shop.
 - The products belong to the family, not to a list: כל המוצרים, the search and the
   price check use the same ones. A product on no list has `list: ""` (or the id of
-  a deleted list). Deleting one for good is in כל המוצרים. The prices themselves
-  stay on each phone.
+  a deleted list). Deleting one for good is in כל המוצרים, and typing a
+  name there that is not known offers it as a new one.
+- Saved prices are shared too: each sits on its product in the general list, as a
+  field `price_<id>`. Every phone keeps a full copy, so saving works with no
+  connection, and `src/js/prices.mjs` settles the two copies. A phone that has
+  prices from before asks once before it shares them. Both phones' prices are
+  kept, and only a deletion someone made removes one.
 - The search on top of a list finds any product the family knows, by any words of
   its name or by its note, and one tap adds it; Enter adds what was typed.
 - A new list is one tap on a shop, or a name for anything else. The bin beside
@@ -129,6 +135,7 @@ since v8; the logic and its checks are kept for a later version.
 | `src/js/catalog, pricing, basket, compare, paste` | The logic. No DOM access |
 | `src/js/family, departments, backup` | The lists: data, changes, undo, search, import, departments, and their part of the backup file. No DOM, no network |
 | `src/js/sync, config, demo` | Where the lists come from: Firebase, or test data on the device |
+| `src/js/prices` | The shared prices: comparing this phone with the family |
 | `src/js/phone, loader, photo` | Text size and keeping the screen on; the moving cart; shrinking photos |
 | `src/js/ui, gestures, pickers, forms, bag, screens/` | Drawing, dialogs, swipe and drag, and the screens |
 | `firestore.rules` | Who may read and write the lists |
@@ -180,6 +187,9 @@ Both are shown at the bottom of הגדרות.
 | `familyLists.lastScreen` | Where to open next time |
 | `familyLists.demo` | The test data |
 | `familyLists.textSize` | `normal`, `large` or `larger` |
+| `familyLists.last` | The list the plus in כל המוצרים adds to |
+| `familyPrices.joined`, `.base`, `.gone` | This phone shares its prices; what both sides last agreed on; prices deleted here that the family still has |
+| `familyPrices.before`, `.dropped` | Copies: everything as it was before sharing, and prices removed here because someone deleted them |
 
 Current shop and the unfinished check are deliberately **outside** the app state, so
 export, import and migration never touch them. v7.0 also wrote `priceTracker.theme`

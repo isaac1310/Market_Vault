@@ -2,7 +2,8 @@
    No DOM and no network here. A change is a list of small writes, so two phones
    can change different things in one list at the same moment, and undoing a
    change puts back only what that change touched:
-     { col, id, set: {whole document} } | { col, id, patch: {fields} } | { col, id, del: true } */
+     { col, id, set: {whole document} } | { col, id, patch: {fields} } | { col, id, del: true }
+     { col, id, merge: {fields} }: a patch that makes the document if it is not there */
 import { DEPT_NAMES, DEPTS, EXTRA_DEPTS, OTHER_DEPT, builtIn, commonProducts, deptArt, deptFor, isKnownDept, ownDeptFor } from "./departments.mjs";
 
 export var LIST_UNITS = ["יח׳", "ק״ג", "אריזות", "ליטר"];
@@ -16,6 +17,7 @@ export var family = {
   kind: "",             /* "firebase", or "demo" for test data */
   status: "signedout",  /* signedout | loading | ready | denied | failed */
   me: "", online: true,
+  fresh: false,         /* the products came from the server, not from an empty memory */
   slow: false,          /* a change has been waiting to reach the others for a while */
   data: emptyFamily()
 };
@@ -301,6 +303,7 @@ export function applyOps(data, ops) {
     if (!docs) return; /* purchases and photos are fetched when asked for, not kept here */
     if (o.del) delete docs[o.id];
     else if (o.set) docs[o.id] = Object.assign({}, o.set);
+    else if (o.merge) docs[o.id] = Object.assign({}, docs[o.id], o.merge);
     else if (docs[o.id]) docs[o.id] = Object.assign({}, docs[o.id], o.patch);
   });
 }

@@ -14,6 +14,7 @@ The logic suite covers the data. These need a person and a phone.
 5b2. Tick a few and press סיום קנייה: ירדו מהרשימה is empty on both phones and the rest is still on the list. Undo, then try החזרת הכול לרשימה in the ירדו sheet. Tick everything: one big סיום קנייה.
 5b3. Type a new product on a list with the keyboard open: מוצר חדש is the first line, and Enter adds it too.
 5b4. Delete a list: its products are still in כל המוצרים and in the search. In בדיקה every department shows, with products that have no price yet.
+5b5. On a phone with prices press שיתוף: the same prices show on the other phone. Change one on each with no connection, reconnect both: neither is lost.
 5b3. Tap the pencil on a product, on the list and under קניתם בעבר: the same window opens, and what you change shows on both phones.
 5d. Add four products in a row, two by tapping and two by typing: the keyboard stays open.
 5e. Leave a list open for a few minutes: the screen stays on. On the lists page it dims as usual.

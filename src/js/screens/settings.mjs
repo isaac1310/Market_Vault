@@ -9,6 +9,7 @@ import { artOf, copiesOf, deptNames, family, importOps, looseKey, nameKey, membe
 import { ask, askChoice, change, closeDialog, commit, drawing, el, icon, openDialog, openSheet, promptText, render, say, setScreen, titleBar, toast } from "../ui.mjs";
 import { OTHER_DEPT } from "../departments.mjs";
 import { listsBackup, readListsBackup, restorePlan } from "../backup.mjs";
+import { pricesJoined } from "../prices.mjs";
 import { familyExtras, pastPurchases } from "../sync.mjs";
 import { TEXT_SIZES, setTextSize, textSize } from "../phone.mjs";
 import { newShop } from "../pickers.mjs";
@@ -88,13 +89,13 @@ export function drawSettings() {
   if (missing) html += '<section class="card"><div><h2>' + (missing === 1 ? "מחיר אחד לא משתתף בהשוואה" : missing + " מחירים לא משתתפים בהשוואה") + '</h2><p class="hint">חסר להם גודל אריזה, ולכן אי אפשר לדעת מה באמת זול.</p></div>' +
     (kilo ? '<button type="button" class="btn btn--primary btn--full" data-act="per-kilo">' + (kilo === 1 ? "מחיר אחד רשום" : kilo + " מהם רשומים") + " ״לקילו״. להשלים אותם</button>" : "") +
     '<button type="button" class="btn btn--full' + (kilo ? "" : " btn--primary") + '" data-act="fill-queue">השלמה אחד אחד</button></section>';
-  html += '<section class="card"><div><h2>גיבוי</h2><p class="hint">המחירים נמצאים רק במכשיר הזה. ' + (family.status === "ready" && family.kind !== "demo" ? "הקובץ שומר גם את הרשימות של המשפחה. " : "") + (last ? "הגיבוי האחרון: " + shortDate(last) + ", " + ageLabel(last) + "." : "עוד לא נשמר גיבוי.") + "</p></div>" +
+  html += '<section class="card"><div><h2>גיבוי</h2><p class="hint">' + (pricesJoined() ? "המחירים משותפים למשפחה. עותק בקובץ שומר גם ממחיקה בטעות. " : "המחירים נמצאים רק במכשיר הזה. ") + (family.status === "ready" && family.kind !== "demo" ? "הקובץ שומר גם את הרשימות של המשפחה. " : "") + (last ? "הגיבוי האחרון: " + shortDate(last) + ", " + ageLabel(last) + "." : "עוד לא נשמר גיבוי.") + "</p></div>" +
     '<button type="button" class="btn btn--full' + (backupOverdue() ? " btn--primary" : "") + '" data-act="export">שמירת גיבוי לקובץ</button><button type="button" class="btn btn--full" data-act="import">טעינה מקובץ</button>' +
     (lsGet(KEY_BACKUP) ? '<button type="button" class="btn btn--full" data-act="restore">חזרה למצב שלפני הטעינה האחרונה</button>' : "") + "</section>";
   if (family.status === "ready") html += deptsHtml();
   html += manage("shops", "חנויות", storeNames(), storeCounts(), "מחירים", "shop");
   if (family.status === "ready" || family.status === "denied") html += '<button type="button" class="btn btn--full" data-act="family-out">יציאה מהחשבון</button>';
-  return html + '<p class="hint">' + (family.kind === "demo" ? "גרסת ניסיון: הרשימות הן נתוני בדיקה ונשמרות רק כאן." : "הרשימות מסתנכרנות בין הטלפונים דרך Google.") + " המחירים נשארים בטלפון הזה.<br><bdi>" + APP_NAME + '</bdi> <span class="num">' + APP_VERSION + "</span>, מבנה נתונים " + SCHEMA_VERSION + "</p>";
+  return html + '<p class="hint">' + (family.kind === "demo" ? "גרסת ניסיון: הרשימות הן נתוני בדיקה ונשמרות רק כאן." : "הרשימות מסתנכרנות בין הטלפונים דרך Google.") + (pricesJoined() ? " גם המחירים משותפים.<br>" : " המחירים נשארים בטלפון הזה.<br>") + "<bdi>" + APP_NAME + '</bdi> <span class="num">' + APP_VERSION + "</span>, מבנה נתונים " + SCHEMA_VERSION + "</p>";
 }
 function manage(id, title, names, counts, noun, kind) {
   return '<details class="card" data-keep="' + id + '"' + (expanded[id] ? " open" : "") + "><summary>" + title + " (" + names.length + ')</summary><div class="rows">' + names.map(function (n) {
@@ -127,7 +128,7 @@ function editName(name, k) {
   openSheet(name, items);
 }
 var SHOPS = { names: storeNames, counts: storeCounts, exists: storeExists, move: moveShop,
-  warning: function (n, c) { return "למחוק את " + n + "?" + (c ? " יחד איתה יימחקו גם המחירים שנשמרו בה (" + c + ")." : ""); },
+  warning: function (n, c) { return "למחוק את " + n + "?" + (c ? " יחד איתה יימחקו גם המחירים שנשמרו בה (" + c + ")" + (pricesJoined() ? ", אצל כל המשפחה." : ".") : ""); },
   remove: function (n) {
     store.state.products.forEach(function (p) { p.entries = p.entries.filter(function (e) { return storeKey(e.storeName) !== n; }); });
     store.state.stores = store.state.stores.filter(function (s) { return s !== n; });
@@ -162,12 +163,12 @@ function importFile(file) {
     if (!lists) { importPrices(r); return; }
     if (r.error) { importLists(lists); return; }
     askChoice("בקובץ יש מחירים וגם רשימות. מה לטעון ממנו?", [
-      { label: "את המחירים, לטלפון הזה", value: "prices", cls: "btn--primary" }, { label: "את הרשימות, לכל המשפחה", value: "lists" }, { label: "ביטול", value: null }
+      { label: pricesJoined() ? "את המחירים, לכל המשפחה" : "את המחירים, לטלפון הזה", value: "prices", cls: "btn--primary" }, { label: "את הרשימות, לכל המשפחה", value: "lists" }, { label: "ביטול", value: null }
     ]).then(function (what) { if (what === "prices") importPrices(r); else if (what === "lists") importLists(lists); });
   }, function () { say("לא הצלחנו לקרוא את הקובץ."); });
 }
 function importPrices(r) {
-  askChoice("בקובץ יש " + r.data.products.length + " מוצרים. מה לעשות איתם?", [
+  askChoice("בקובץ יש " + r.data.products.length + " מוצרים. מה לעשות איתם?" + (pricesJoined() ? " המחירים משותפים, אז השינוי הוא אצל כל המשפחה." : ""), [
     { label: "להוסיף לקיימים", value: "merge", cls: "btn--primary" }, { label: "להחליף את הכל", value: "replace", cls: "btn--danger" }, { label: "ביטול", value: null }
   ]).then(function (mode) {
     if (!mode) return;
@@ -194,7 +195,7 @@ function importLists(saved) {
   }, function () { say("לא הצלחנו לקרוא את הרשימות של היום, ולכן שום דבר לא השתנה."); });
 }
 function restore() {
-  ask("לחזור למצב שלפני הטעינה האחרונה? השינויים שנעשו מאז יוחלפו.", "חזרה", true).then(function (yes) {
+  ask("לחזור למצב שלפני הטעינה האחרונה? השינויים שנעשו מאז יוחלפו" + (pricesJoined() ? ", אצל כל המשפחה." : "."), "חזרה", true).then(function (yes) {
     if (!yes) return;
     var old;
     try { old = normalizeState(JSON.parse(lsGet(KEY_BACKUP))); } catch (e) { say("העותק פגום ואי אפשר לטעון אותו."); return; }

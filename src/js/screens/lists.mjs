@@ -4,11 +4,12 @@ import { store } from "../store.mjs";
 import { neededProducts } from "../basket.mjs";
 import { listIcon } from "../departments.mjs";
 import { addManyOps, allLists, deptOf, family, itemsIn, members, moveListOps, nameOf } from "../family.mjs";
+import { joinPrices, pricesToShare } from "../prices.mjs";
 import { leaveFamily, openDemo, reconnect, signIn, warmUp } from "../sync.mjs";
 import { OFFER_DEMO } from "../config.mjs";
 import { bagArt } from "../bag.mjs";
 import { pageLoader } from "../loader.mjs";
-import { brandBar, change, commit, drawing, el, icon, openSheet, setScreen, toast } from "../ui.mjs";
+import { brandBar, change, commit, drawing, el, icon, openSheet, render, say, setScreen, toast } from "../ui.mjs";
 
 export function segments(on) {
   function seg(id, label) { return '<button type="button" data-screen="' + id + '" aria-pressed="' + (on === id) + '">' + label + "</button>"; }
@@ -34,6 +35,11 @@ export function familyNotice() {
   return "";
 }
 
+/* once, on a phone that has prices from before they were shared */
+export function pricesNotice() {
+  var n = pricesToShare();
+  return n ? '<div class="notice" id="pricesNotice"><p>' + (n === 1 ? "מחיר אחד שמור" : n + " מחירים שמורים") + ' רק בטלפון הזה. אחרי השיתוף כל המשפחה תראה ותעדכן את אותם מחירים.</p><button type="button" class="btn btn--primary" id="pricesShare" data-act="prices-share">שיתוף</button></div>' : "";
+}
 export function listsHead() {
   var ready = family.status === "ready", faces = ready ? members().slice(0, 4) : [];
   if (!ready) return '<div class="bar bar--title">' + brandBar() + "</div>" + segments("stores");
@@ -46,7 +52,7 @@ export function drawLists() {
   /* lists with something to buy come first; the order inside each group is the family's */
   var lists = allLists(family.data).map(function (l) { return Object.assign(l, { left: itemsIn(family.data, l.id).filter(function (x) { return !x.boughtAt; }).length }); });
   var full = lists.filter(function (l) { return l.left; }), empty = lists.filter(function (l) { return !l.left; }), old = neededProducts().length;
-  return familyNotice() +
+  return familyNotice() + pricesNotice() +
     (old ? '<div class="notice"><p>' + (old === 1 ? "מוצר אחד מסומן" : old + " מוצרים מסומנים") + ' מהרשימה הישנה באפליקציה.</p><button type="button" class="btn" data-act="old-list">העברה לרשימה משותפת</button></div>' : "") +
     (lists.length ? "" : '<div class="empty">' + bagArt("bag--mid") + "<h2>עוד אין רשימות</h2><p>יוצרים את הראשונה, למשל ״סופר״.</p></div>") +
     '<ul class="stack">' + full.map(listRow).join("") + (full.length && empty.length ? '<li class="label-row">אין מה לקנות</li>' : "") + empty.map(listRow).join("") + '</ul><button type="button" class="btn btn--dashed" data-screen="edit/new">' + icon("plus") + "רשימה חדשה</button>";
@@ -68,6 +74,7 @@ function moveOldList(listId) {
   setScreen("list/" + listId);
 }
 export var listsActions = {
+  "prices-share": function () { if (joinPrices()) { render(); toast("המחירים משותפים עכשיו לכל המשפחה"); } else say("אין מקום לשמור עותק של המחירים, ולכן הם לא שותפו."); },
   "family-in": function () { signIn(); },
   "family-demo": function () { openDemo(); },
   "family-retry": function () { reconnect(); },
