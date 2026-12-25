@@ -534,3 +534,9 @@ dialog::backdrop { background: rgba(8, 14, 11, .5); }
 .swatch i { width: 18px; height: 18px; border-radius: 9px; border: 2px solid var(--card); background: var(--accent); }
 .swatch i + i { background: var(--head); margin-inline-start: -7px; }
 .swatch i + i + i { background: var(--clay); }
+
+/* on top of a list: bring back, and clear, one at each end */
+.top-row { display: flex; justify-content: space-between; gap: 8px; margin-block: -6px; }
+.top-row .btn { min-height: 44px; font-size: calc(15px * var(--text)); }
+.top-row svg { width: 19px; height: 19px; }
+.top-row #listClear { margin-inline-start: auto; color: var(--muted); }

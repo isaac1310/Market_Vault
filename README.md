@@ -80,7 +80,9 @@ History, the family's lists and data tidying live on the other tabs.
 - Lists with nothing to buy stand last. The screen stays on while a list is open.
 - One tap takes a product down to "ירדו מהרשימה": on the product when it was
   bought, on its cross when it was not. One tap there brings it back.
-- "ניקוי הרשימה" under the products takes all of them off at once, the same way as
+- "החזרת הכול לרשימה" above the products puts everything back in one tap: what came
+  off the list and what was bought before. Below, each product still has its own tap.
+- "ניקוי הרשימה", above the products too, takes all of them off at once, the same way as
   the cross: nothing is deleted or counted as bought.
 - What someone else adds while a list is open is marked "חדש", and a line on top
   goes to it. The mark goes when the product is bought or the list is opened again.
@@ -178,7 +180,7 @@ since v8; the logic and its checks are kept for a later version.
 | `src/js/ui, gestures, pickers, forms, bag, screens/` | Drawing, dialogs, swipe and drag, and the screens |
 | `firestore.rules` | Who may read and write the lists |
 | `src/js/selftest.mjs` | The logic suite |
-| `assets/` | Icons, the self-hosted fonts (Rubik, and Assistant, Bellefair and Playpen Sans Hebrew for two looks; subsets, with their licences), and the vendored Firebase SDK |
+| `assets/` | Icons, the self-hosted fonts (Rubik, and Frank Ruhl Libre, Assistant and Playpen Sans Hebrew for two looks; subsets, with their licences), and the vendored Firebase SDK |
 | `build.mjs` | Runs the suite, joins the modules, writes `deploy/` and `vault-mart.html` |
 | `tests/` | `run.mjs` runs the suite in Node; the test plans are the human pass |
 | `docs/`, `ENHANCEMENT-PLAN.md`, `UI-TEST-PLAN.md` | History: reviews and plans for v7.0 and earlier |

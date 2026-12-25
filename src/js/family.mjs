@@ -200,8 +200,10 @@ export function finishOps(data, listId, now) {
 /* taken off without buying, and this list never bought it before: it goes back to
    being one of all the products, and does not pass for something that was bought */
 export function neverBought(x) { return x.off === REMOVED && !x.times; }
-export function returnAllOps(data, listId, me, now) {
-  return viewOf(data, listId, now).off.reduce(function (ops, x) { return ops.concat(tapOps(x, me, now)); }, []);
+/* back on the list, all at once: what came off it, and (`past`) what was bought before too */
+export function returnAllOps(data, listId, me, now, past) {
+  var v = viewOf(data, listId, now);
+  return v.off.concat(past ? v.past : []).reduce(function (ops, x) { return ops.concat(tapOps(x, me, now)); }, []);
 }
 export function removeOps(item) { return [{ col: "items", id: item.id, del: true }]; }
 /* ---------- notes ----------

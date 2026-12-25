@@ -895,6 +895,15 @@ export function selfTests() {
     applyOps(d, addDeptOps(d, "שתייה")); applyOps(d, renameDeptOps(d, "שתייה", "בקבוקים"));
     return ok && deptOf(d, "קולה") === "בקבוקים" && deptsToAdd(d).indexOf("שתייה") < 0;
   });
+  t("everything goes back on the list at once, what came off and what was bought before; undo puts each where it was", function () {
+    var d = familyOf(["חלב", "לחם", "גזר", "ביצים"]), l = Object.keys(d.lists)[0], day = 86400000, old = NOW - 9 * day;
+    Object.keys(d.items).slice(0, 2).forEach(function (id) { applyOps(d, tapOps(rowOf(d, id), "a", old)); });
+    applyOps(d, finishOps(d, l, old)); applyOps(d, takeOffOps(rowOf(d, Object.keys(d.items)[3]), "a", NOW - day));
+    var before = JSON.stringify(d), v = viewOf(d, l, NOW), ops = returnAllOps(d, l, "a", NOW, true), back = invertOps(d, ops);
+    applyOps(d, ops);
+    var after = viewOf(d, l, NOW); applyOps(d, back);
+    return v.past.length === 2 && v.off.length === 1 && v.need.length === 1 && returnAllOps(d, l, "a", NOW).length === 1 && after.need.length === 4 && !after.past.length && !after.off.length && ops.every(function (o) { return o.col === "items"; }) && JSON.stringify(d) === before;
+  });
   t("a list's drawing: guessed from its name and shop until someone picks one, kept by a backup, no shop's name is overruled", function () {
     var d = emptyFamily(), n = function (name, stores) { return iconOf({ name: name, stores: stores || [] }); };
     var guessed = n("סופר") === "basket" && n("רשימת סילבסטר") === "party" && n("חנות אסיאתית") === "asian" && n("סופר-פארם") === "care" && n("איקאה מתנות") === "home" && n("KSP") === "tech" && n("דברים", ["איקאה"]) === "home";
