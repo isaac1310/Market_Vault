@@ -100,3 +100,10 @@
 [data-look="rustic"] .card--list .item__slide .item__main { padding-inline-start:5px; }
 [data-look="rustic"] .card--list .item__slide .item__main:not(:has(+ .qty)) { padding-inline-end:5px; }
 [data-look="rustic"] .icons button { border-radius:10px; }
+
+/* the tight list in these two looks, with their own letters */
+[data-look="paris"] .on-list .dept h2, [data-look="paris"].on-list .dept h2 { font-size:calc(18px*var(--text)); }
+[data-look="rustic"] .on-list .item__text, [data-look="rustic"].on-list .item__text { font-size:calc(17px*var(--text)); line-height:1.15; }
+[data-look="rustic"] .on-list .item__text small, [data-look="rustic"].on-list .item__text small { font-size:calc(14px*var(--text)); }
+[data-look="rustic"] .on-list .dept:not(.dept--sub), [data-look="rustic"].on-list .dept:not(.dept--sub) { min-height:38px; }
+[data-look="rustic"] .on-list .dept h2, [data-look="rustic"].on-list .dept h2 { font-size:calc(18px*var(--text)); }

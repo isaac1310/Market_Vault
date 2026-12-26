@@ -11,7 +11,7 @@ var FORMAT = 1;
 /* no addresses of who is in the family: a file must not decide who gets in */
 export function listsBackup(data, purchases, photos, now) {
   var home = data.family.home;
-  return { format: FORMAT, savedAt: now, depts: home.depts || [], gone: home.gone || [], was: home.was || {}, lists: data.lists, items: data.items, purchases: purchases, photos: photos };
+  return { format: FORMAT, savedAt: now, depts: home.depts || [], gone: home.gone || [], was: home.was || {}, art: home.art || {}, lists: data.lists, items: data.items, purchases: purchases, photos: photos };
 }
 
 function text(v, max) { return typeof v === "string" ? v.slice(0, max) : ""; }
@@ -22,11 +22,12 @@ function picture(v) { return typeof v === "string" && /^data:image\/(webp|jpeg|p
 export function readListsBackup(file) {
   var b = file && file.familyLists;
   if (!b || typeof b !== "object" || b.format !== FORMAT || !b.lists || !b.items) return null;
-  var out = { savedAt: number(b.savedAt, 0), depts: names(b.depts), gone: names(b.gone).filter(function (d) { return DEPT_NAMES.indexOf(d) > -1; }), was: {}, lists: [], items: [], purchases: [], photos: {} };
+  var out = { savedAt: number(b.savedAt, 0), depts: names(b.depts), gone: names(b.gone).filter(function (d) { return DEPT_NAMES.indexOf(d) > -1; }), was: {}, art: {}, lists: [], items: [], purchases: [], photos: {} };
   Object.keys(b.was || {}).forEach(function (k) { if (out.depts.indexOf(k) > -1 && typeof b.was[k] === "string") out.was[k] = b.was[k]; });
+  Object.keys(b.art || {}).forEach(function (k) { if (text(k, 30) === k && typeof b.art[k] === "string") out.art[k] = text(b.art[k], 20); });
   Object.keys(b.lists).forEach(function (id) {
     var l = b.lists[id] || {}, name = text(l.name, 40).trim();
-    if (name && /^[\w-]+$/.test(id)) out.lists.push({ id: id, name: name, stores: names(l.stores), depts: names(l.depts), pos: number(l.pos, 0), icon: text(l.icon, 20) });
+    if (name && /^[\w-]+$/.test(id)) out.lists.push({ id: id, name: name, stores: names(l.stores), depts: names(l.depts), pos: number(l.pos, 0), icon: text(l.icon, 20), dropped: (Array.isArray(l.dropped) ? l.dropped : []).map(function (x) { return product(x || {}); }).filter(function (x) { return x.name; }).map(function (x) { return { name: x.name, qty: x.qty, unit: x.unit }; }) });
   });
   function product(x) { return { list: text(x.list, 60), name: text(x.name, 60).trim(), cat: text(x.cat, 30), qty: number(x.qty, 1) > 0 ? number(x.qty, 1) : 1, unit: LIST_UNITS.indexOf(x.unit) < 0 ? LIST_UNITS[0] : x.unit, by: text(x.by, 120) }; }
   Object.keys(b.items).forEach(function (id) {
@@ -57,13 +58,16 @@ export function restorePlan(data, saved, bought) {
     if (add.length) run({ col: "family", id: "home", patch: Object.assign({ depts: ownDepts(next).concat(add) }, JSON.stringify(was) === JSON.stringify(home.was || {}) ? {} : { was: was }) });
     plan.depts = add;
   }
+  var art = Object.assign({}, next.family.home.art), more = false;
+  Object.keys(saved.art).forEach(function (d) { var name = now[d] || d; if (!art[name] && deptNames(next).indexOf(name) > -1) { art[name] = saved.art[d]; more = true; } });
+  if (more) run({ col: "family", id: "home", patch: { art: art } });
   var goesTo = {};
   saved.lists.forEach(function (l) {
     var same = next.lists[l.id] ? l.id : (allLists(next).filter(function (h) { return nameKey(h.name) === nameKey(l.name); })[0] || {}).id;
     goesTo[l.id] = same || l.id;
     if (same) return;
     plan.lists.push(l.name);
-    run({ col: "lists", id: l.id, set: Object.assign({ name: l.name, stores: l.stores, depts: l.depts.map(function (d) { return now[d] || d; }), pos: l.pos }, l.icon ? { icon: l.icon } : {}) });
+    run({ col: "lists", id: l.id, set: Object.assign({ name: l.name, stores: l.stores, depts: l.depts.map(function (d) { return now[d] || d; }), pos: l.pos }, l.icon ? { icon: l.icon } : {}, l.dropped.length ? { dropped: l.dropped } : {}) });
   });
   var held = photosIn(data);
   saved.items.forEach(function (x) {

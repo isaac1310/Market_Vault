@@ -9,11 +9,11 @@ import { SCHEMA_VERSION, mergeInto, migrateV1, normalizeState, validateImport } 
 import { KEY_EXPORTED, backupOverdue, currentShop, lastExportDate, lsSet, save, store } from "./store.mjs";
 import { applyPerKilo, catalogue, deptOfProduct, deptsBySize, filterHidesProduct, perKiloEntries, productNameTaken, storeCounts, storeKey, storeNames, view } from "./catalog.mjs";
 import { adoptBasis, checkPrice, median, priceVerdict, rankEntries, trendOf, usualPack } from "./pricing.mjs";
-import { LIST_ICONS, iconOf, listIcon } from "./departments.mjs";
+import { SYMBOLS, symbolArt, symbolOf } from "./symbols.mjs";
 import { basketFor, basketRanking, bestSplit, storeStats } from "./basket.mjs";
 import { blankOffer, calcVerdict, compare, matchingEntry, setOfferUnit, startOffer } from "./compare.mjs";
 import { parseProductPaste, pastePrompt } from "./paste.mjs";
-import { REMOVED, oldListOps, listNameOf, allShops, worksOffline, CART_MS, takeOffOps, addGeneralOps, generalItems, copiesOf, dropOps, deleteProductOps, looseKey, family, clearOps, finishOps, firstName, returnAllOps, noteOf, removeOps, deptNames, deptsToAdd, knownDept, missingDepts, photosIn, removePhotoOps, setPhotoOps, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, toAdd, tapOps, viewOf } from "./family.mjs";
+import { REMOVED, oldListOps, listNameOf, allShops, worksOffline, CART_MS, takeOffOps, addGeneralOps, generalItems, copiesOf, dropOps, deleteProductOps, looseKey, family, clearOps, finishOps, forgetOps, droppedFrom, deptSymbol, deptSymbolOps, firstName, returnAllOps, noteOf, removeOps, deptNames, deptsToAdd, knownDept, missingDepts, photosIn, removePhotoOps, setPhotoOps, addDeptOps, addManyOps, addOps, deleteDeptOps, deptOf, deptOrder, ownDepts, renameDeptOps, amountText, applyOps, deleteListOps, editOps, emptyFamily, importOps, invertOps, itemId, itemsIn, moveDeptOps, moveListOps, newListOps, readLists, stageOf, shopsOf, stepQty, suggest, toAdd, tapOps, viewOf } from "./family.mjs";
 import { expiredOps, restoreOps, restorePrices, trashOps } from "./trash.mjs";
 import { offersDemo } from "./config.mjs";
 import { SEED_V1 } from "./seed.mjs";
@@ -904,13 +904,33 @@ export function selfTests() {
     var after = viewOf(d, l, NOW); applyOps(d, back);
     return v.past.length === 2 && v.off.length === 1 && v.need.length === 1 && returnAllOps(d, l, "a", NOW).length === 1 && after.need.length === 4 && !after.past.length && !after.off.length && ops.every(function (o) { return o.col === "items"; }) && JSON.stringify(d) === before;
   });
+  t("what was cleared and finished without buying, or deleted from the list, comes back too, also next to other products; undo works", function () {
+    var d = familyOf(["כמון", "פפריקה", "סומק"]), l = Object.keys(d.lists)[0], ids = Object.keys(d.items);
+    applyOps(d, editOps(d, rowOf(d, ids[0]), Object.assign(rowOf(d, ids[0]), { qty: 3 })));
+    applyOps(d, clearOps(d, l, "a", NOW)); applyOps(d, forgetOps(d, rowOf(d, ids[2]))); applyOps(d, finishOps(d, l, NOW));
+    applyOps(d, addOps(d, l, { name: "קינמון" }, "a"));
+    var lost = !viewOf(d, l, NOW).off.length && !viewOf(d, l, NOW).past.length && droppedFrom(d, l).length === 3, before = JSON.stringify(d), ops = returnAllOps(d, l, "a", NOW, true), back = invertOps(d, ops);
+    applyOps(d, ops);
+    var after = viewOf(d, l, NOW).need, qty = d.items[ids[0]].qty, none = droppedFrom(d, l).length === 0 && worksOffline(ops); applyOps(d, back);
+    return lost && after.length === 4 && qty === 3 && none && JSON.stringify(d) === before && !worksOffline([{ col: "lists", id: l, patch: { name: "x" } }]);
+  });
+  t("a department's symbol: picked by the family, kept by a new name and by a backup, gone with the department", function () {
+    var d = familyOf(["חלב"]);
+    applyOps(d, addDeptOps(d, "תבלינים")); applyOps(d, addDeptOps(d, "דברים"));
+    var guessed = deptSymbol(d, "תבלינים") === "spices" && deptSymbol(d, "דברים") === "tag" && deptSymbol(d, "מוצרי חלב") === "dairy" && deptSymbol(d, "אחר") === "bags";
+    applyOps(d, deptSymbolOps(d, "דברים", "tools")); applyOps(d, deptSymbolOps(d, "מוצרי חלב", "leaf")); applyOps(d, renameDeptOps(d, "דברים", "עבודה"));
+    var kept = deptSymbol(d, "עבודה") === "tools" && !("דברים" in d.family.home.art);
+    var file = readListsBackup({ familyLists: JSON.parse(JSON.stringify(listsBackup(d, [], {}, NOW))) }), again = emptyFamily(); applyOps(again, restorePlan(again, file, []).ops);
+    applyOps(d, deleteDeptOps(d, "עבודה"));
+    return guessed && kept && deptSymbol(again, "עבודה") === "tools" && deptSymbol(again, "מוצרי חלב") === "leaf" && !("עבודה" in d.family.home.art);
+  });
   t("a list's drawing: guessed from its name and shop until someone picks one, kept by a backup, no shop's name is overruled", function () {
-    var d = emptyFamily(), n = function (name, stores) { return iconOf({ name: name, stores: stores || [] }); };
+    var d = emptyFamily(), n = function (name, stores) { return symbolOf({ name: name, stores: stores || [] }); };
     var guessed = n("סופר") === "basket" && n("רשימת סילבסטר") === "party" && n("חנות אסיאתית") === "asian" && n("סופר-פארם") === "care" && n("איקאה מתנות") === "home" && n("KSP") === "tech" && n("דברים", ["איקאה"]) === "home";
     applyOps(d, newListOps(d, "a", "סופר", [], "gift").concat(newListOps(emptyFamily(), "b", "לחם", [])));
     var file = readListsBackup({ familyLists: JSON.parse(JSON.stringify(listsBackup(d, [], {}, NOW))) }), again = emptyFamily(); applyOps(again, restorePlan(again, file, []).ops);
-    return guessed && iconOf(d.lists.a) === "gift" && !("icon" in d.lists.b) && iconOf(d.lists.b) === "bakery" && again.lists.a.icon === "gift" && !("icon" in again.lists.b) &&
-      iconOf({ name: "סופר", stores: [], icon: "from-a-newer-version" }) === "basket" && LIST_ICONS.every(function (x) { return !!listIcon(x.id); });
+    return guessed && symbolOf(d.lists.a) === "gift" && !("icon" in d.lists.b) && symbolOf(d.lists.b) === "bakery" && again.lists.a.icon === "gift" && !("icon" in again.lists.b) &&
+      symbolOf({ name: "סופר", stores: [], icon: "from-a-newer-version" }) === "basket" && SYMBOLS.every(function (x) { return !!symbolArt(x.id); });
   });
   t("גיבוי — הרשימות חוזרות במלואן למשפחה ריקה, והקובץ עדיין נקרא כקובץ מחירים", function () {
     var d = familyOf(["מלפפון", "אורז"]), pic = "data:image/webp;base64,AAAA", b = itemId("b", "קולה");

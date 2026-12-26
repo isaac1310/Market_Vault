@@ -4,9 +4,11 @@
 import { esc, uid } from "../format.mjs";
 import { storeNames, view } from "../catalog.mjs";
 import { allLists, artOf, deptOrder, family, moveDeptOps, nameKey, newListOps } from "../family.mjs";
-import { LIST_ICONS, OTHER_DEPT, guessIcon, iconOf } from "../departments.mjs";
+import { OTHER_DEPT } from "../departments.mjs";
+import { guessSymbol, symbolOf } from "../symbols.mjs";
 import { backBar, change, drawing, el, goBack, icon, render, replaceScreen } from "../ui.mjs";
 import { familyNotice, gripBtn } from "./lists.mjs";
+import { markSymbol, symbolGrid } from "./depts.mjs";
 import { deleteList, goneHtml, listHere } from "./list.mjs";
 
 var draft = null; /* what is typed, until it is saved */
@@ -18,7 +20,7 @@ export function drawEdit() {
   if (!draft || draft.id !== view.arg) draft = { id: view.arg, name: isNew() ? "" : listHere().name, icon: "", err: "" };
   return familyNotice() + (isNew() ? newHtml() : nameField("שם הרשימה", "") + iconField() +
     '<section class="group"><h2>סדר המחלקות</h2><p class="hint">גוררים לפי סדר ההליכה בחנות</p><div class="card card--list">' + deptOrder(family.data, listHere()).map(function (d) {
-      return '<div class="tilerow" data-key="dept|' + esc(d) + '">' + (d === OTHER_DEPT ? '<div class="tilerow__main">' + drawing(artOf(d)) + "<b>" + esc(d) + "</b></div>" : '<button type="button" class="tilerow__main" data-act="dept-own" data-n="' + esc(d) + '">' + drawing(artOf(d)) + "<b>" + esc(d) + "</b><small>שינוי</small></button>") + gripBtn("dept_" + d, d) + "</div>";
+      return '<div class="tilerow" data-key="dept|' + esc(d) + '">' + '<button type="button" class="tilerow__main" data-act="' + (d === OTHER_DEPT ? "dept-symbol" : "dept-own") + '" data-n="' + esc(d) + '">' + drawing(artOf(d)) + "<b>" + esc(d) + "</b><small>" + (d === OTHER_DEPT ? "סמל" : "שינוי") + "</small></button>" + gripBtn("dept_" + d, d) + "</div>";
     }).join("") + '</div><button type="button" class="btn btn--dashed" data-act="dept-add">' + icon("plus") + 'מחלקה חדשה</button></section><button type="button" class="btn btn--danger btn--full" data-act="edit-delete">מחיקת הרשימה</button>');
 }
 function nameField(label, hint) {
@@ -27,15 +29,12 @@ function nameField(label, hint) {
 /* the app's own guess is marked until someone picks, and follows the name while it is typed */
 function iconNow() {
   var l = isNew() ? { stores: [] } : listHere();
-  return draft.icon || (l.icon ? iconOf(l) : guessIcon(draft.name, l.stores));
+  return draft.icon || (l.icon ? symbolOf(l) : guessSymbol(draft.name, l.stores));
 }
 function iconField() {
-  var now = iconNow();
-  return '<div class="field"><span class="label" id="iconsTitle">ציור</span><div class="icons" role="group" aria-labelledby="iconsTitle">' + LIST_ICONS.map(function (x) {
-    return '<button type="button" id="icon_' + x.id + '" data-act="edit-icon" data-n="' + x.id + '" aria-pressed="' + (x.id === now) + '" aria-label="' + x.label + '" title="' + x.label + '">' + drawing(x.art) + "</button>";
-  }).join("") + "</div></div>";
+  return '<div class="field"><span class="label" id="iconsTitle">סמל</span>' + symbolGrid("icon_", "edit-icon", iconNow(), "iconsTitle") + "</div>";
 }
-function markIcon() { var now = iconNow(); LIST_ICONS.forEach(function (x) { el("icon_" + x.id).setAttribute("aria-pressed", String(x.id === now)); }); }
+function markIcon() { markSymbol("icon_", iconNow()); }
 function newHtml() {
   var shops = shopsWithoutList();
   return (shops.length ? '<section class="group"><h2>רשימה לחנות</h2><p class="hint">לחיצה על חנות יוצרת לה רשימה</p><div class="chips chips--wrap">' + shops.map(function (n) {

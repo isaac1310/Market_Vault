@@ -265,9 +265,11 @@ button.row { cursor: pointer; }
 
 /* ---------- products ---------- */
 .search-row { display: flex; gap: 8px; }
-.search-row .search { flex: 1; min-width: 0; }
-.btn.btn--past { flex: none; flex-direction: column; justify-content: center; gap: 1px; min-height: 50px; padding: 4px 6px; border: 0; background: none; color: var(--accent); font-size: calc(12.5px * var(--text)); font-weight: 500; line-height: 1.2; }
-.btn--past svg { width: 22px; height: 22px; }
+.search-row .search { flex: 1 1 130px; min-width: 0; }
+.top-btns { display: flex; flex: none; }
+.btn.btn--top { flex-direction: column; justify-content: center; gap: 1px; min-width: 44px; min-height: 46px; margin: 0; padding: 2px 4px; border: 0; background: none; color: var(--accent); font-size: calc(12.5px * var(--text)); font-weight: 500; line-height: 1.1; }
+.btn--top svg { width: 20px; height: 20px; }
+.btn--top[aria-disabled="true"] { color: var(--muted); }
 .chips { display: flex; gap: 8px; overflow-x: auto; margin-inline: -14px; padding: 2px 14px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 22px; background: var(--card); color: var(--ink); font: inherit; font-size: calc(15px * var(--text)); cursor: pointer; }
@@ -536,7 +538,27 @@ dialog::backdrop { background: rgba(8, 14, 11, .5); }
 .swatch i + i + i { background: var(--clay); }
 
 /* on top of a list: bring back, and clear, one at each end */
-.top-row { display: flex; justify-content: space-between; gap: 8px; margin-block: -6px; }
-.top-row .btn { min-height: 44px; font-size: calc(15px * var(--text)); }
-.top-row svg { width: 19px; height: 19px; }
-.top-row #listClear { margin-inline-start: auto; color: var(--muted); }
+
+/* the list itself is tight: a whole shop on one screen, and still 44px to tap */
+.on-list .bar { min-height: 56px; padding-block: 4px; }
+.on-list .bar h1 { font-size: calc(24px * var(--text)); }
+.on-list #head { border-end-start-radius: 20px; border-end-end-radius: 20px; }
+.on-list main { padding-top: 8px; gap: 6px; }
+.on-list .search-row { gap: 4px; align-items: center; }
+.on-list .search input { min-height: 46px; font-size: calc(16px * var(--text)); padding-inline: 12px 46px; }
+.on-list .search .icon-btn { top: 1px; inset-inline-end: 1px; }
+.on-list .dept { min-height: 34px; padding: 1px 12px; gap: 8px; }
+.on-list .dept h2 { font-size: calc(17px * var(--text)); }
+.on-list .dept .tile { width: 28px; height: 28px; border-radius: 9px; }
+.on-list .dept .tile svg { width: 22px; height: 22px; }
+.on-list .item__main { min-height: 44px; padding-block: 2px; }
+.on-list .item__text { font-size: calc(16px * var(--text)); line-height: 1.2; }
+.on-list .item__text small { font-size: calc(13px * var(--text)); }
+.on-list :is(.qty, .icon-btn.edit-btn, .icon-btn.off-btn) { min-height: 44px; height: auto; }
+.on-list .qty span { min-height: 28px; }
+.on-list .item .dot { width: 26px; height: 26px; }
+.on-list #foot .btn { min-height: 48px; font-size: calc(16px * var(--text)); }
+.on-list #foot:not(:empty) { padding-block: 6px calc(10px + env(safe-area-inset-bottom)); }
+.on-list .dept .grip { margin-block: -6px; }
+/* the symbol of a department opens the symbols; a full 44px, without making the band higher */
+.tile-btn { flex: none; min-width: 44px; min-height: 44px; margin: -6px -8px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }

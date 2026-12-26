@@ -4,7 +4,8 @@
    change puts back only what that change touched:
      { col, id, set: {whole document} } | { col, id, patch: {fields} } | { col, id, del: true }
      { col, id, merge: {fields} }: a patch that makes the document if it is not there */
-import { DEPT_NAMES, DEPTS, EXTRA_DEPTS, OTHER_DEPT, builtIn, commonProducts, deptArt, deptFor, isKnownDept, ownDeptFor } from "./departments.mjs";
+import { guessDeptSymbol, isSymbol, symbolArt } from "./symbols.mjs";
+import { DEPT_NAMES, DEPTS, EXTRA_DEPTS, OTHER_DEPT, builtIn, commonProducts, deptFor, isKnownDept, ownDeptFor } from "./departments.mjs";
 
 export var LIST_UNITS = ["יח׳", "ק״ג", "אריזות", "ליטר"];
 /* A product that was ticked or taken off stays at the bottom of its list, under
@@ -107,8 +108,18 @@ export function dropOps(data, item) {
 export function deleteProductOps(data, name) { return copiesOf(data, name).reduce(function (ops, x) { return ops.concat(removeOps(x)); }, []); }
 /* לימון and לימונים: maybe the same thing, for a person to decide */
 export function looseKey(name) { return nameKey(name).split(" ").map(function (w) { return w.length > 3 ? w.replace(/(ים|ות|ה)$/, "").replace(/[ךםןףץ]$/, function (c) { return "כמנפצ"["ךםןףץ".indexOf(c)]; }) : w; }).join(" "); }
-/* a renamed department keeps its drawing */
-export function artOf(name) { var first = firstNames(family.data)[name]; return deptArt(isKnownDept(first) ? first : name); }
+/* the symbol someone picked for a department (`art`, by its name today); without one a
+   renamed department keeps the one it had */
+function pickedArt(data) { return data.family.home.art || {}; }
+export function deptSymbol(data, name) {
+  var picked = pickedArt(data)[name], first = firstNames(data)[name];
+  return isSymbol(picked) ? picked : guessDeptSymbol(isKnownDept(first) ? first : name);
+}
+export function artOf(name) { return symbolArt(deptSymbol(family.data, name)); }
+export function deptSymbolOps(data, name, id) {
+  var art = Object.assign({}, pickedArt(data)); art[name] = id;
+  return [homeOp({ art: art })];
+}
 /* the ready-made departments the family does not have: never added, or deleted */
 export function deptsToAdd(data) {
   var have = deptNames(data).map(nameKey), was = firstNames(data), used = ownDepts(data).map(function (d) { return was[d]; });
@@ -195,15 +206,38 @@ export function clearOps(data, listId, me, now) {
 export function finishOps(data, listId, now) {
   return viewOf(data, listId, now).off.reduce(function (ops, x) {
     return ops.concat(neverBought(x) ? dropOps(data, x) : { col: "items", id: x.id, patch: { off: 0, boughtAt: Math.min(x.boughtAt, now) - 2 * CART_MS } });
-  }, []);
+  }, []).concat(rememberOps(data, listId, viewOf(data, listId, now).off.filter(neverBought)));
+}
+/* ---------- what a list let go ----------
+   A product that leaves a list for good is one of all the products again, and the list
+   itself keeps its name (`dropped`), so bringing everything back finds it. */
+var DROPPED_MAX = 100;
+function rememberOps(data, listId, items) {
+  if (!items.length || !data.lists[listId]) return [];
+  var names = items.map(function (x) { return nameKey(x.name); });
+  var kept = (data.lists[listId].dropped || []).filter(function (x) { return names.indexOf(nameKey(x.name)) < 0; });
+  return [{ col: "lists", id: listId, patch: { dropped: kept.concat(items.map(function (x) { return { name: x.name, qty: x.qty, unit: x.unit }; })).slice(-DROPPED_MAX) } }];
+}
+/* one product off the list for good */
+export function forgetOps(data, item) { return dropOps(data, item).concat(rememberOps(data, item.list, [item])); }
+/* not the ones that are on the list again, or that the family deleted everywhere since */
+export function droppedFrom(data, listId) {
+  return ((data.lists[listId] || {}).dropped || []).filter(function (x) { return !data.items[itemId(listId, x.name)] && copiesOf(data, x.name).length; });
 }
 /* taken off without buying, and this list never bought it before: it goes back to
    being one of all the products, and does not pass for something that was bought */
 export function neverBought(x) { return x.off === REMOVED && !x.times; }
-/* back on the list, all at once: what came off it, and (`past`) what was bought before too */
+/* back on the list, all at once: what came off it, and (`past`) also what was bought before
+   and what the list let go */
 export function returnAllOps(data, listId, me, now, past) {
   var v = viewOf(data, listId, now);
-  return v.off.concat(past ? v.past : []).reduce(function (ops, x) { return ops.concat(tapOps(x, me, now)); }, []);
+  return v.off.concat(past ? v.past : []).reduce(function (ops, x) { return ops.concat(tapOps(x, me, now)); }, []).concat(past ? droppedOps(data, listId, me, now) : []);
+}
+function droppedOps(data, listId, me, now) {
+  if (!((data.lists[listId] || {}).dropped || []).length) return [];
+  return addManyOps(data, listId, droppedFrom(data, listId).map(function (x) {
+    return Object.assign({}, copiesOf(data, x.name)[0], { qty: x.qty, unit: x.unit, boughtAt: 0, times: 0 });
+  }), me, now).concat({ col: "lists", id: listId, patch: { dropped: [] } });
 }
 export function removeOps(item) { return [{ col: "items", id: item.id, del: true }]; }
 /* ---------- notes ----------
@@ -285,7 +319,12 @@ export function allShops(data, purchases) {
 /* With no reception, the everyday changes to a list wait on the phone and go out
    later. What would write over the rest of the family (departments, lists,
    photos, a product's name or its deletion) waits for a connection. */
-export function worksOffline(ops) { return ops.every(function (o) { return (o.col === "items" || o.col === "purchases") && !(o.del && o.id.charAt(0) === "~"); }); }
+export function worksOffline(ops) {
+  return ops.every(function (o) {
+    if (o.col === "lists") return !!o.patch && Object.keys(o.patch).join() === "dropped";
+    return (o.col === "items" || o.col === "purchases") && !(o.del && o.id.charAt(0) === "~");
+  });
+}
 function homeOp(patch) { return { col: "family", id: "home", patch: patch }; }
 function withHome(data, patch) { return { family: { home: Object.assign({}, data.family.home, patch) } }; }
 function without(names, name) { return names.filter(function (d) { return d !== name; }); }
@@ -304,6 +343,7 @@ export function renameDeptOps(data, from, to) {
   else { patch.depts = own.indexOf(from) < 0 ? own.concat(to) : swap(own); if (first !== to) was[to] = first; }
   if (own.indexOf(from) < 0) patch.gone = (patch.gone || gone).concat(from);
   if (JSON.stringify(was) !== JSON.stringify(firstNames(data))) patch.was = was;
+  if (pickedArt(data)[from]) { patch.art = Object.assign({}, pickedArt(data)); patch.art[to] = patch.art[from]; delete patch.art[from]; }
   return [homeOp(patch)].concat(
     allLists(data).filter(function (l) { return (l.depts || []).indexOf(from) > -1; }).map(function (l) { return { col: "lists", id: l.id, patch: { depts: swap(l.depts) } }; }),
     rowsOf(data.items).filter(function (x) { return x.cat === from; }).map(function (x) { return { col: "items", id: x.id, patch: { cat: to } }; }));
@@ -311,6 +351,7 @@ export function renameDeptOps(data, from, to) {
 export function deleteDeptOps(data, name) {
   var was = Object.assign({}, firstNames(data)), patch = ownDepts(data).indexOf(name) < 0 ? { gone: goneDepts(data).concat(name) } : { depts: without(ownDepts(data), name) };
   if (was[name]) { delete was[name]; patch.was = was; }
+  if (pickedArt(data)[name]) { patch.art = Object.assign({}, pickedArt(data)); delete patch.art[name]; }
   var next = withHome(data, patch);
   return [homeOp(patch)].concat(rowsOf(data.items).filter(function (x) { return x.cat === name; })
     .map(function (x) { return { col: "items", id: x.id, patch: { cat: deptOf(next, x.name) } }; }));

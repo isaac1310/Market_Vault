@@ -29,38 +29,11 @@ export var EXTRA_DEPTS = [
   { name: "מזווה", like: /מזווה/, stems: "שמן,חומץ,קפה,קפסולות,תה,מלח,קטשופ,מיונז,חרדל,טחינ,דבש,סילאנ,מייפל,ריב,רוטב,ממרח,תבלינ,פפריק,כמונ,כורכומ,קארי,מרק,חומוס," + DRY, art: "M3.3 7h6.4v2.6H3.3zM3.3 9.6c-.7.7-1 1.3-1 2.2V19a2 2 0 0 0 2 2h4.4a2 2 0 0 0 2-2v-7.2c0-.9-.3-1.5-1-2.2M2.3 13.3h8.4M2.3 17.5h8.4M16 3h2.8v4.5c0 2.1 2.8 2.8 2.8 5.5v8h-8.4v-8c0-2.7 2.8-3.4 2.8-5.5zM16 5.3h2.8M17.4 13.2c1.1 1.3 1.7 2.2 1.7 3.1a1.7 1.7 0 0 1-3.4 0c0-.9.6-1.8 1.7-3.1z" },
   { name: "חטיפים ומתוקים", like: /חטיפ|מתוק|ממתק/, stems: "שוקולד,עוגי,עוגה,במבה,ביסלי,חטיפ,חלבה,סוכרי,מסטיק", art: "M2.3 3.2H11l-.9 3v11.6l.9 3.2H2.3l.9-3.2V6.2zM3.2 6.2h6.9M3.2 17.8h6.9M4.9 12a1.75 1.75 0 1 0 3.5 0 1.75 1.75 0 1 0-3.5 0M15.4 6.8a2.1 2.1 0 1 0 4.2 0 2.1 2.1 0 1 0-4.2 0M15.5 6l-2.4-1.5v4.6l2.4-1.5M19.5 6l2.4-1.5v4.6l-2.4-1.5M13.4 16.9a4.1 4.1 0 1 0 8.2 0 4.1 4.1 0 1 0-8.2 0M16 15.5h.01M18.9 15.9h.01M17 18.7h.01M19.3 18.6h.01" }
 ];
-var TAG = "M3 4h8.500l9 9-7.5 7.5-9-9H3zM7.5 8.500h.01";
+export var TAG = "M3 4h8.500l9 9-7.5 7.5-9-9H3zM7.5 8.500h.01";
 function extraOf(name) { return EXTRA_DEPTS.filter(function (x) { return x.like.test(name); })[0]; }
 /* a department the app knows by name: it has a drawing, and products that belong in it */
 export function isKnownDept(name) { return !!(DEPTS[name] || extraOf(name)); }
 export function deptArt(name) { var x = DEPTS[name] ? null : extraOf(name); return DEPTS[name] || (x ? x.art : TAG); }
-
-/* The drawings a list can have. `like` is what the app goes by, in the list's name and its
-   shops, until someone picks one. The ids are saved with the lists: never rename them. */
-export var LIST_ICONS = [
-  { id: "basket", label: "סל קניות", art: "M3 10h18l-1.800 9.200a1.500 1.500 0 0 1-1.500 1.300H6.300a1.500 1.500 0 0 1-1.500-1.300zM7.500 10l3-6M16.500 10l-3-6M9 13.500v4M12 13.500v4M15 13.500v4" },
-  { id: "green", label: "ירקות ופירות", like: /ירק|פירות/, art: DEPTS["ירקות ופירות"] },
-  { id: "butcher", label: "קצב", like: /קצב|אטליז|בשר/, art: DEPTS["בשר ועוף"] },
-  { id: "bakery", label: "מאפייה", like: /מאפי|קונדיטורי|לחם/, art: EXTRA_DEPTS.filter(function (x) { return x.name === "לחם ומאפים"; })[0].art },
-  { id: "asian", label: "אוכל אסיאתי", like: /אסיא|סושי|יפני|תאילנד/, art: "M2.500 11.500h19c0 4.200-2.300 6.900-5.500 8V21H8v-1.500c-3.200-1.100-5.500-3.800-5.500-8zM5 11.500c0-2.200 1.500-3.500 3.500-3.500s3.500 1.300 3.500 3.500M13.800 11.500L20 3M16.800 11.500l4.700-6M7 5.700c-.9-1 .9-1.700 0-2.700M10.300 5.700c-.9-1 .9-1.700 0-2.700" },
-  { id: "care", label: "פארם", like: /פארם/, art: DEPTS["טואלטיקה"] },
-  { id: "pharmacy", label: "בית מרקחת", like: /מרקחת|תרופ/, art: "M3.500 3.500h8v3h-8zM2.500 8.500a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2zM7.500 10.800v5.400M4.800 13.500h5.400M15.700 13.400a2.900 2.900 0 0 1 5.800 0v4.700a2.900 2.900 0 0 1-5.800 0zM15.700 15.800h5.800M16.1 6a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M17.300 7.300l2.600-2.600" },
-  { id: "home", label: "בית וריהוט", like: /איקאה|הום סנטר|אייס/, art: "M6 11V7.500A2.500 2.500 0 0 1 8.500 5h7A2.500 2.500 0 0 1 18 7.500V11M6.500 14v-1.500a1.800 1.800 0 1 0-3 1.300V18h17v-4.200a1.800 1.800 0 1 0-3-1.300V14zM6 18v2M18 18v2" },
-  { id: "tech", label: "חשמל", like: /ksp|באג|מחסני חשמל/, art: "M4 16v-3.500a8 8 0 0 1 16 0V16M4 14.500h2.500a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-1A1.500 1.500 0 0 1 4 19zM20 14.500h-2.500a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h1A1.500 1.500 0 0 0 20 19z" },
-  { id: "party", label: "מסיבה", like: /מסיב|הולדת|סילבסטר|חגיג/, art: "M7 8L2.5 21h9zM5.3 13l4.1 2M3.9 17l6.500 3M5.5 6.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M17 2.5c2.500 0 4.300 2 4.300 4.600S19.200 12 17 12s-4.300-2.300-4.300-4.900S14.500 2.500 17 2.500zM17 12l-1 1.600h2zM17 13.600c-1.600 2.200 1.600 4.200 0 7.400" },
-  { id: "gift", label: "מתנה", like: /מתנ/, art: "M3 8.500h18v4H3zM4.500 12.500h15V21h-15zM12 8.500V21M12 8.500C10.200 3 5.200 2.800 5.600 6c.3 2 3.400 2.500 6.400 2.500zM12 8.500c1.800-5.500 6.800-5.700 6.400-2.500-.3 2-3.400 2.500-6.400 2.500z" },
-  { id: "trip", label: "טיול", like: /טיול|קמפינג|חופשה/, art: "M2.500 21L10.300 8l7.800 13zM10.300 8l-1-1.700M10.300 8l1-1.700M7.300 21l3-5.500 3 5.500M18.100 21h3.500M16.2 6.2a2.1 2.1 0 1 0 4.2 0 2.1 2.1 0 1 0-4.2 0M18.300 2.200v.6M18.300 9.600v.6M14.300 6.200h.6M21.700 6.200h.6" },
-  { id: "pets", label: "חיות מחמד", like: /חיות|כלב|חתול/, art: "M12 11.500c2.800 0 5.500 3 5.500 5.900 0 2-1.300 3.200-3 3.200-1 0-1.600-.5-2.500-.5s-1.500.5-2.500.5c-1.700 0-3-1.200-3-3.200 0-2.900 2.700-5.900 5.500-5.900zM2.6 11a1.8 2.4 0 1 0 3.6 0 1.8 2.4 0 1 0-3.6 0M7 6.1a1.9 2.6 0 1 0 3.8 0 1.9 2.6 0 1 0-3.8 0M13.2 6.1a1.9 2.6 0 1 0 3.8 0 1.9 2.6 0 1 0-3.8 0M17.8 11a1.8 2.4 0 1 0 3.6 0 1.8 2.4 0 1 0-3.6 0" },
-  { id: "baby", label: "תינוק", like: /תינוק|חיתול/, art: DEPTS["חיתולים"] }
-];
-export function guessIcon(name, stores) {
-  var s = stores.concat(name).join(" ").toLowerCase();
-  /* a shop that is known by its name comes before what the rest of the name says */
-  return (LIST_ICONS.filter(function (x) { return /^(care|home|tech)$/.test(x.id) && x.like.test(s); })[0] || LIST_ICONS.filter(function (x) { return x.like && x.like.test(s); })[0] || LIST_ICONS[0]).id;
-}
-/* an id a newer version saved, which this one doesn't know, counts as not picked */
-export function iconOf(list) { return LIST_ICONS.some(function (x) { return x.id === list.icon; }) ? list.icon : guessIcon(list.name, list.stores); }
-export function listIcon(id) { return LIST_ICONS.filter(function (x) { return x.id === id; })[0].art; }
 
 /* Common products: suggestions for a family that has bought nothing yet, and
    the words that tell a new product's department. */

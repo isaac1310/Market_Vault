@@ -65,7 +65,8 @@ History, the family's lists and data tidying live on the other tabs.
   the product, so every list shows the same one.
 - Every list has a drawing. The app guesses it from the name or the shop, and a tap on
   another one, when making or editing the list, sets it for the whole family
-  (`LIST_ICONS` in `departments.mjs`; its ids are saved, so they never change).
+  (`symbols.mjs`; the ids are saved, so they never change). A department takes any of the
+  same symbols, from its band on the list, the edit screen or the settings.
 - The add screen shows what this list had before, then all the products by
   department, so nothing has to be looked up elsewhere. It stays open: tap or type
   one product after another, and go back when done.
@@ -80,9 +81,11 @@ History, the family's lists and data tidying live on the other tabs.
 - Lists with nothing to buy stand last. The screen stays on while a list is open.
 - One tap takes a product down to "ירדו מהרשימה": on the product when it was
   bought, on its cross when it was not. One tap there brings it back.
-- "החזרת הכול לרשימה" above the products puts everything back in one tap: what came
-  off the list and what was bought before. Below, each product still has its own tap.
-- "ניקוי הרשימה", above the products too, takes all of them off at once, the same way as
+- "החזרת הכול", beside the search, puts everything back in one tap: what came off the
+  list, what was bought before, and what the list let go. A product that was cleared and
+  never bought, or deleted from the list, goes back to being one of all the products; the
+  list keeps its name (`dropped`, the last 100), so it can still come back. Below, each product still has its own tap.
+- "ניקוי הרשימה", there too, takes all of them off at once, the same way as
   the cross: nothing is deleted or counted as bought.
 - What someone else adds while a list is open is marked "חדש", and a line on top
   goes to it. The mark goes when the product is bought or the list is opened again.

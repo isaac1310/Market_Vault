@@ -3,7 +3,7 @@
    tap from coming back; there is no shopping mode. One button ends the shop and
    clears the bottom. */
 import { esc, linkIn } from "../format.mjs";
-import { LIST_UNITS, amountText, artOf, byDept, clearOps, deleteListOps, deptOrder, dropOps, editOps, family, finishOps, itemId, itemsIn, knownDept, nameKey, nameOf, noteOf, notesOf, oldListOps, returnAllOps, stepQty, takeOffOps, tapOps, viewOf, REMOVED } from "../family.mjs";
+import { LIST_UNITS, amountText, artOf, byDept, clearOps, deleteListOps, deptOrder, droppedFrom, editOps, family, finishOps, forgetOps, itemId, itemsIn, knownDept, nameKey, nameOf, noteOf, notesOf, oldListOps, returnAllOps, stepQty, takeOffOps, tapOps, viewOf, REMOVED } from "../family.mjs";
 import { isNews, newsOn, newsText, unvisited } from "../news.mjs";
 import { cleanName } from "../names.mjs";
 import { existing, productNameTaken, storeKey, storeNames, view } from "../catalog.mjs";
@@ -25,13 +25,6 @@ export function goneHtml() {
   return familyGate() || '<div class="empty">' + bagArt("bag--mid") + '<h2>הרשימה כבר לא קיימת</h2><button type="button" class="btn btn--primary" data-screen="stores">לכל הרשימות</button></div>';
 }
 
-/* the whole list at once, both ways, before the products */
-function backCount(v) { return v.off.length + v.past.length; }
-function topRow(v) {
-  var back = backCount(v), clear = v.need.length > 1;
-  return back || clear ? '<div class="top-row">' + (back ? '<button type="button" class="btn btn--text" id="listBack" data-act="list-back-all">' + icon("undo") + "החזרת הכול לרשימה</button>" : "") +
-    (clear ? '<button type="button" class="btn btn--text" id="listClear" data-act="list-clear">ניקוי הרשימה</button>' : "") + "</div>" : "";
-}
 export function listHead() {
   var l = listHere();
   if (!l) return backBar("רשימה", "", "list-back");
@@ -48,11 +41,10 @@ export function drawList() {
   var l = listHere();
   if (!l) return goneHtml();
   var v = viewOf(family.data, view.arg, Date.now()), past = allPast === view.arg ? v.past : v.past.slice(0, PAST_SHOWN), html = familyNotice(), notes = notesOf(family.data), prices = {};
-  html += topRow(v);
   store.state.products.forEach(function (p) { if (p.entries.length) prices[nameKey(p.name)] = p; });
   if (!v.need.length) html += '<div class="empty">' + bagArt("bag--mid") + "<h2>" + (v.done ? "הכול סומן" : "אין מה לקנות כרגע") + "</h2>" + (v.done ? finishBtn("btn--primary btn--full") : "") + "<p>" + (v.done ? "הסיום מפנה את הרשימה לקנייה הבאה. מה שקניתם נשמר בקניות קודמות." : "מוסיפים מוצר בכפתור למטה.") + "</p></div>";
   html += v.groups.map(function (g) {
-    return '<section class="card card--list card--dept" data-key="dept|' + esc(g.dept) + '"><div class="dept">' + drawing(artOf(g.dept)) + "<h2>" + esc(g.dept) + "</h2>" + gripBtn("dept_" + g.dept, g.dept) + "</div>" + g.items.map(function (x) { var note = noteOf(family.data, x.id, notes), link = linkIn(note); return needRow(x, [link ? link.rest : note, priceLine(prices[nameKey(x.name)], l)].filter(Boolean).join(" · "), link); }).join("") + "</section>";
+    return '<section class="card card--list card--dept" data-key="dept|' + esc(g.dept) + '"><div class="dept"><button type="button" class="tile-btn" data-act="dept-symbol" data-n="' + esc(g.dept) + '" aria-label="שינוי הסמל של ' + esc(g.dept) + '">' + drawing(artOf(g.dept)) + "</button><h2>" + esc(g.dept) + "</h2>" + gripBtn("dept_" + g.dept, g.dept) + "</div>" + g.items.map(function (x) { var note = noteOf(family.data, x.id, notes), link = linkIn(note); return needRow(x, [link ? link.rest : note, priceLine(prices[nameKey(x.name)], l)].filter(Boolean).join(" · "), link); }).join("") + "</section>";
   }).join("");
   /* what came off the list, whoever took it off, until someone clears it */
   if (v.off.length) html += '<section class="card card--list card--off"><div class="dept"><h2>ירדו מהרשימה</h2><small>לחיצה מחזירה לרשימה</small></div>' + v.off.map(function (x) {
@@ -82,7 +74,14 @@ function pastRow(x) {
 /* bought, or taken off without buying */
 function offDot(x) { return x.off === REMOVED ? '<span class="dot dot--off">' + icon("close") + "</span>" : '<span class="dot dot--done">' + icon("check") + "</span>"; }
 function finishBtn(kind) { return '<button type="button" class="btn ' + kind + '" id="finish" data-act="cart-finish">סיום קנייה</button>'; }
-export function pastBtn() { return '<button type="button" class="btn btn--past" id="openPast" data-act="past-open">' + icon("history") + "<span>קניות קודמות</span></button>"; }
+/* beside the search: past shops, and the whole list at once, both ways. They keep their
+   place when there is nothing to do, and then a tap says so. */
+export function topBtns() {
+  var v = viewOf(family.data, view.arg, Date.now());
+  function btn(id, act, pic, label, on) { return '<button type="button" class="btn btn--top" id="' + id + '" data-act="' + act + '"' + (on ? "" : ' aria-disabled="true"') + ">" + icon(pic) + "<span>" + label + "</span></button>"; }
+  return '<div class="top-btns">' + btn("openPast", "past-open", "history", "קניות<br>קודמות", true) + btn("listBack", "list-back-all", "undo", "החזרת<br>הכול", backCount(v) > 0) + btn("listClear", "list-clear", "broom", "ניקוי<br>הרשימה", v.need.length > 0) + "</div>";
+}
+function backCount(v) { return v.off.length + v.past.length + droppedFrom(family.data, view.arg).length; }
 function slideRow(x, inside) {
   return '<div class="item"><div class="item__bin" aria-hidden="true">' + icon(x.boughtAt ? "bin" : "close") + "<span>" + (x.boughtAt ? "מחיקה" : "הסרה") + '</span></div><div class="item__slide" data-swipe="' + esc(x.id) + '">' + inside + "</div></div>";
 }
@@ -123,7 +122,7 @@ export function deleteList(leave) {
 export function itemById(id) { return family.data.items[id] ? Object.assign({ id: id }, family.data.items[id]) : null; }
 /* off the list first, and from the bottom of it for good; the product itself is
    deleted in כל המוצרים */
-export function removeItem(id) { var x = itemById(id); if (x) change(x.boughtAt ? "נמחק מהרשימה: " + x.name : "ירד מהרשימה: " + x.name, x.boughtAt ? dropOps(family.data, x) : takeOffOps(x, family.me, Date.now())); }
+export function removeItem(id) { var x = itemById(id); if (x) change(x.boughtAt ? "נמחק מהרשימה: " + x.name : "ירד מהרשימה: " + x.name, x.boughtAt ? forgetOps(family.data, x) : takeOffOps(x, family.me, Date.now())); }
 /* ---------- off the list ----------
    Under the thumb for the whole trip: what came off, the last one first, and
    one tap puts it back. The sheet stays open, for more than one mistake. */
@@ -167,7 +166,8 @@ export var listActions = {
   /* one tap, nothing to choose: what came off, and what was bought before */
   "list-back-all": function () {
     var ops = returnAllOps(family.data, view.arg, family.me, Date.now(), true), n = backCount(viewOf(family.data, view.arg, Date.now()));
-    if (n) change(n === 1 ? "מוצר אחד חזר לרשימה" : n + " מוצרים חזרו לרשימה", ops);
+    if (!n) { toast("אין מוצרים להחזיר לרשימה."); return; }
+    change(n === 1 ? "מוצר אחד חזר לרשימה" : n + " מוצרים חזרו לרשימה", ops);
   },
   "cart-back": function (d) { var x = itemById(d.i); if (x && x.boughtAt) change("", tapOps(x, family.me, Date.now())); },
   "cart-all-back": function () { var ops = returnAllOps(family.data, view.arg, family.me, Date.now()); change("הכול חזר לרשימה", ops); },
@@ -178,7 +178,8 @@ export var listActions = {
   "list-back": function () { goBack("stores"); },
   "list-clear": function () {
     var ops = clearOps(family.data, view.arg, family.me, Date.now());
-    if (ops.length) change(ops.length === 1 ? "מוצר אחד ירד מהרשימה" : ops.length + " מוצרים ירדו מהרשימה", ops);
+    if (!ops.length) { toast("הרשימה כבר ריקה."); return; }
+    change(ops.length === 1 ? "מוצר אחד ירד מהרשימה" : ops.length + " מוצרים ירדו מהרשימה", ops);
   },
   "list-delete": function () { deleteList(function () { goBack("stores"); }); },
   "item-tap": function (d) {

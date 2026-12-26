@@ -87,9 +87,9 @@ function lookHtml() {
 }
 function deptsHtml() {
   var all = deptNames(family.data);
-  return '<details class="card" data-keep="depts"' + (expanded.depts ? " open" : "") + "><summary>מחלקות (" + all.length + ')</summary><p class="hint">משותפות לכל המשפחה. לוחצים על מחלקה כדי לשנות את השם או למחוק.</p><div class="rows" id="deptRows">' + all.map(function (d) {
+  return '<details class="card" data-keep="depts"' + (expanded.depts ? " open" : "") + "><summary>מחלקות (" + all.length + ')</summary><p class="hint">משותפות לכל המשפחה. לוחצים על מחלקה כדי לשנות שם או סמל, או למחוק.</p><div class="rows" id="deptRows">' + all.map(function (d) {
     var inside = drawing(artOf(d)) + '<span class="row__text">' + esc(d) + "</span>";
-    return d === OTHER_DEPT ? '<div class="row">' + inside + "</div>" : '<button type="button" class="row" data-act="dept-own" data-n="' + esc(d) + '">' + inside + '<small class="row__edit">שינוי</small></button>';
+    return '<button type="button" class="row" data-act="' + (d === OTHER_DEPT ? "dept-symbol" : "dept-own") + '" data-n="' + esc(d) + '">' + inside + '<small class="row__edit">' + (d === OTHER_DEPT ? "סמל" : "שינוי") + "</small></button>";
   }).join("") + '</div><button type="button" class="btn btn--full" id="deptAdd" data-act="dept-add">הוספה</button></details>';
 }
 

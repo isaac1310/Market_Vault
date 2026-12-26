@@ -12,7 +12,7 @@ import { closeTo, existing, view } from "../catalog.mjs";
 import { backBar, change, drawing, el, goBack, icon, openSheet, render, thumbImg } from "../ui.mjs";
 import { drawPhotoField } from "./photos.mjs";
 import { familyNotice } from "./lists.mjs";
-import { drawList, goneHtml, itemById, listFoot, listHead, listHere, openItem, pastBtn, newsHere } from "./list.mjs";
+import { drawList, goneHtml, itemById, listFoot, listHead, listHere, openItem, topBtns, newsHere } from "./list.mjs";
 
 var query = "", shownFor = "", found = [];
 var USED_SHOWN = 8, FOUND_SHOWN = 20;
@@ -32,7 +32,7 @@ export function drawAdd() {
 export function drawListScreen() {
   if (!listHere()) return drawList();
   start();
-  return '<div class="search-row">' + searchBox("חיפוש והוספה") + pastBtn() + '</div><div id="addResults">' + (query.trim() ? resultsHtml() : drawList()) + "</div>";
+  return '<div class="search-row">' + searchBox("חיפוש והוספה") + topBtns() + '</div><div id="addResults">' + (query.trim() ? resultsHtml() : drawList()) + "</div>";
 }
 export function redrawListScreen() {
   /* while someone is typing the field itself must stay, or the keyboard jumps */
